@@ -1,6 +1,6 @@
 import { HttpResponse, http } from 'msw';
 import type { LoginRequest } from '@/api/types';
-import { usuarioDePrueba } from '../factories';
+import { paginaDe, usuarioDePrueba } from '../factories';
 
 // Misma URL base que usa src/api/http.ts cuando VITE_API_URL no está definida.
 export const API = 'http://localhost:3000/api/v1';
@@ -38,6 +38,6 @@ export const handlers = [
   http.post(`${API}/auth/register`, () => HttpResponse.json(usuarioDePrueba(), { status: 201 })),
 
   http.get(`${API}/users`, () =>
-    HttpResponse.json([usuarioDePrueba(), usuarioDePrueba({ id: 'u2', role: 'ADMIN' })]),
+    HttpResponse.json(paginaDe([usuarioDePrueba(), usuarioDePrueba({ id: 'u2', role: 'ADMIN' })])),
   ),
 ];

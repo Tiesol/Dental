@@ -2,12 +2,21 @@ import type {
   AppointmentResponse,
   DentistAdminResponse,
   DentistPublicResponse,
+  Page,
   ServiceResponse,
   UserDetail,
   UserResponse,
 } from '@/api/types';
 
 // Datos de prueba con valores por defecto sensatos. Cada test sobreescribe lo que le importa.
+
+// Respuesta de un listado paginado. Sin cambios, todos los elementos caben en la primera página.
+export function paginaDe<T>(items: T[], cambios: Partial<Omit<Page<T>, 'items'>> = {}): Page<T> {
+  const limit = cambios.limit ?? 10;
+  const total = cambios.total ?? items.length;
+  return { items, total, page: 1, limit, totalPages: Math.ceil(total / limit), ...cambios };
+}
+
 export function usuarioDePrueba(overrides: Partial<UserResponse> = {}): UserResponse {
   return {
     id: 'u1',

@@ -3,7 +3,12 @@ import userEvent from '@testing-library/user-event';
 import { HttpResponse, http, type RequestHandler } from 'msw';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
-import { citaDePrueba, odontologoPublicoDePrueba, servicioDePrueba } from '@/test/factories';
+import {
+  citaDePrueba,
+  odontologoPublicoDePrueba,
+  paginaDe,
+  servicioDePrueba,
+} from '@/test/factories';
 import { API } from '@/test/msw/handlers';
 import { server } from '@/test/msw/server';
 import { renderWithProviders } from '@/test/utils';
@@ -20,14 +25,16 @@ function renderPagina(extras: RequestHandler[] = []) {
   const consultasDeOdontologos = vi.fn();
   server.use(
     http.get(`${API}/services`, () =>
-      HttpResponse.json([
-        servicioDePrueba({ id: 's1', nombre: 'Limpieza dental', duracionMin: 30 }),
-        servicioDePrueba({ id: 's2', nombre: 'Ortodoncia', duracionMin: 60 }),
-      ]),
+      HttpResponse.json(
+        paginaDe([
+          servicioDePrueba({ id: 's1', nombre: 'Limpieza dental', duracionMin: 30 }),
+          servicioDePrueba({ id: 's2', nombre: 'Ortodoncia', duracionMin: 60 }),
+        ]),
+      ),
     ),
     http.get(`${API}/dentists`, ({ request }) => {
       consultasDeOdontologos(new URL(request.url).searchParams.get('serviceId'));
-      return HttpResponse.json([odontologoPublicoDePrueba()]);
+      return HttpResponse.json(paginaDe([odontologoPublicoDePrueba()]));
     }),
     http.get(`${API}/dentists/d1/slots`, ({ request }) => {
       const url = new URL(request.url);
@@ -77,7 +84,7 @@ describe('ReservaPage', () => {
   });
 
   it('avisa si ningún odontólogo realiza el servicio', async () => {
-    renderPagina([http.get(`${API}/dentists`, () => HttpResponse.json([]))]);
+    renderPagina([http.get(`${API}/dentists`, () => HttpResponse.json(paginaDe([])))]);
     const user = userEvent.setup();
 
     await user.click(await screen.findByRole('button', { name: 'Elegir Ortodoncia' }));
@@ -195,6 +202,27 @@ describe('ReservaPage', () => {
     await user.click(screen.getByRole('button', { name: 'Cambiar servicio' }));
 
     expect(await screen.findByRole('button', { name: 'Elegir Ortodoncia' })).toBeVisible();
+  });
+
+  it('el catálogo de la reserva también se recorre por páginas', async () => {
+    const servicios = Array.from({ length: 12 }, (_, i) =>
+      servicioDePrueba({ id: `s${i + 1}`, nombre: `Servicio ${i + 1}` }),
+    );
+    renderPagina([
+      http.get(`${API}/services`, ({ request }) => {
+        const page = Number(new URL(request.url).searchParams.get('page'));
+        return HttpResponse.json(
+          paginaDe(servicios.slice((page - 1) * 10, page * 10), { page, total: 12 }),
+        );
+      }),
+    ]);
+    const user = userEvent.setup();
+    await screen.findByRole('button', { name: 'Elegir Servicio 10' });
+
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }));
+
+    expect(await screen.findByRole('button', { name: 'Elegir Servicio 12' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Elegir Servicio 1' })).not.toBeInTheDocument();
   });
 
   it('muestra el error si no se puede cargar el catálogo', async () => {

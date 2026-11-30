@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { describe, expect, it } from 'vitest';
-import { odontologoPublicoDePrueba, servicioDePrueba } from '@/test/factories';
+import { odontologoPublicoDePrueba, paginaDe, servicioDePrueba } from '@/test/factories';
 import { API } from '@/test/msw/handlers';
 import { server } from '@/test/msw/server';
 import { elegirOpcion, renderWithProviders } from '@/test/utils';
@@ -10,10 +10,10 @@ import { OdontologosPage } from './OdontologosPage';
 
 function apiPublica() {
   server.use(
-    http.get(`${API}/services`, () => HttpResponse.json([servicioDePrueba()])),
+    http.get(`${API}/services`, () => HttpResponse.json(paginaDe([servicioDePrueba()]))),
     http.get(`${API}/dentists`, ({ request }) => {
       const filtro = new URL(request.url).searchParams.get('serviceId');
-      return HttpResponse.json(filtro === 'vacio' ? [] : [odontologoPublicoDePrueba()]);
+      return HttpResponse.json(paginaDe(filtro === 'vacio' ? [] : [odontologoPublicoDePrueba()]));
     }),
   );
 }
@@ -32,8 +32,8 @@ describe('OdontologosPage', () => {
 
   it('muestra un estado vacío cuando no hay odontólogos', async () => {
     server.use(
-      http.get(`${API}/services`, () => HttpResponse.json([])),
-      http.get(`${API}/dentists`, () => HttpResponse.json([])),
+      http.get(`${API}/services`, () => HttpResponse.json(paginaDe([]))),
+      http.get(`${API}/dentists`, () => HttpResponse.json(paginaDe([]))),
     );
 
     renderWithProviders(<OdontologosPage />);
@@ -46,7 +46,9 @@ describe('OdontologosPage', () => {
   it('al filtrar por un servicio sin odontólogos muestra un estado vacío propio', async () => {
     apiPublica();
     server.use(
-      http.get(`${API}/services`, () => HttpResponse.json([servicioDePrueba({ id: 'vacio' })])),
+      http.get(`${API}/services`, () =>
+        HttpResponse.json(paginaDe([servicioDePrueba({ id: 'vacio' })])),
+      ),
     );
     const user = userEvent.setup();
     renderWithProviders(<OdontologosPage />);

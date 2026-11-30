@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { HttpResponse, http, type RequestHandler } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import type { AppointmentResponse } from '@/api/types';
-import { citaDePrueba, odontologoAdminDePrueba, usuarioDePrueba } from '@/test/factories';
+import { citaDePrueba, odontologoAdminDePrueba, paginaDe, usuarioDePrueba } from '@/test/factories';
 import { API } from '@/test/msw/handlers';
 import { server } from '@/test/msw/server';
 import { elegirOpcion, renderWithProviders } from '@/test/utils';
@@ -25,10 +25,10 @@ function renderPagina(
     http.get(`${API}/auth/me`, () =>
       HttpResponse.json(usuarioDePrueba({ role: 'ADMIN', patientId: undefined })),
     ),
-    http.get(`${API}/dentists`, () => HttpResponse.json([odontologoAdminDePrueba()])),
+    http.get(`${API}/dentists`, () => HttpResponse.json(paginaDe([odontologoAdminDePrueba()]))),
     http.get(`${API}/appointments`, ({ request }) => {
       consultas(Object.fromEntries(new URL(request.url).searchParams));
-      return HttpResponse.json(citas);
+      return HttpResponse.json(paginaDe(citas));
     }),
     http.patch(`${API}/appointments/:id/status`, async ({ request, params }) => {
       const cuerpo = (await request.json()) as { estado: AppointmentResponse['estado'] };
@@ -58,12 +58,12 @@ describe('AdminCitasPage', () => {
     expect(fila).toHaveTextContent('PENDIENTE');
   });
 
-  it('consulta las citas con el límite de una página', async () => {
+  it('pide la primera página de las citas', async () => {
     const { consultas } = renderPagina();
 
     await screen.findByTestId('cita-c1');
 
-    expect(consultas).toHaveBeenLastCalledWith({ limit: '50', offset: '0' });
+    expect(consultas).toHaveBeenLastCalledWith({ page: '1' });
   });
 
   it('una cita PENDIENTE ofrece confirmar y cancelar', async () => {
@@ -164,7 +164,9 @@ describe('AdminCitasPage', () => {
         );
       }),
       http.get(`${API}/appointments`, () =>
-        HttpResponse.json([citaDePrueba({ estado: cambiada ? 'CANCELADA' : 'PENDIENTE' })]),
+        HttpResponse.json(
+          paginaDe([citaDePrueba({ estado: cambiada ? 'CANCELADA' : 'PENDIENTE' })]),
+        ),
       ),
     ]);
     const user = userEvent.setup();
@@ -189,39 +191,47 @@ describe('AdminCitasPage', () => {
         fecha: '2026-11-10',
         estado: 'CONFIRMADA',
         dentistId: 'd1',
-        limit: '50',
-        offset: '0',
+        page: '1',
       }),
     );
   });
 
-  it('avanza de página cuando la actual está llena y vuelve a la primera al filtrar', async () => {
-    const llena = Array.from({ length: 50 }, (_, i) => citaDePrueba({ id: `c${i}` }));
-    const { consultas } = renderPagina(llena);
+  it('pasa a la página siguiente y vuelve a la primera al filtrar', async () => {
+    const consultas = vi.fn();
+    renderPagina(undefined, [
+      http.get(`${API}/appointments`, ({ request }) => {
+        const params = Object.fromEntries(new URL(request.url).searchParams);
+        consultas(params);
+        const page = Number(params.page);
+        return HttpResponse.json(
+          paginaDe([citaDePrueba({ id: `de-la-pagina-${page}` })], { page, total: 25 }),
+        );
+      }),
+    ]);
     const user = userEvent.setup();
-    await screen.findByTestId('cita-c0');
+    await screen.findByTestId('cita-de-la-pagina-1');
 
     await user.click(screen.getByRole('button', { name: 'Siguiente' }));
-    await waitFor(() => expect(consultas).toHaveBeenLastCalledWith({ limit: '50', offset: '50' }));
-    await screen.findByTestId('cita-c0');
-    await elegirOpcion(user, screen.getByLabelText('Estado'), 'PENDIENTE');
 
+    expect(await screen.findByTestId('cita-de-la-pagina-2')).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Paginación' })).toHaveTextContent(
+      'Página 2 de 3',
+    );
+    await elegirOpcion(user, screen.getByLabelText('Estado'), 'PENDIENTE');
     await waitFor(() =>
-      expect(consultas).toHaveBeenLastCalledWith({
-        estado: 'PENDIENTE',
-        limit: '50',
-        offset: '0',
-      }),
+      expect(consultas).toHaveBeenLastCalledWith({ estado: 'PENDIENTE', page: '1' }),
     );
   });
 
-  it('no permite avanzar si la página no está llena', async () => {
+  it('con una sola página muestra el total sin botones para cambiar de página', async () => {
     renderPagina();
 
     await screen.findByTestId('cita-c1');
 
-    expect(screen.getByRole('button', { name: 'Siguiente' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Anterior' })).toBeDisabled();
+    expect(screen.getByRole('navigation', { name: 'Paginación' })).toHaveTextContent(
+      'Mostrando 1–1 de 1',
+    );
+    expect(screen.queryByRole('button', { name: 'Siguiente' })).not.toBeInTheDocument();
   });
 
   it('avisa si no hay citas', async () => {
