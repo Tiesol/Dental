@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { Role } from '@/api/types';
 import { useAuth } from '@/features/auth';
@@ -11,6 +11,7 @@ import { ErrorMessage } from '@/shared/components/ErrorMessage';
 import { Icon } from '@/shared/components/Icon';
 import { LoadingState } from '@/shared/components/LoadingState';
 import { PageHeader } from '@/shared/components/PageHeader';
+import { Paginacion } from '@/shared/components/Paginacion';
 import { Select, type SelectOption } from '@/shared/components/Select';
 import { TextField } from '@/shared/components/TextField';
 import { useConfirm } from '@/shared/hooks/useConfirm';
@@ -29,23 +30,20 @@ const OPCIONES_ROL: SelectOption<FiltroRol>[] = [
 
 export function UsuariosPage() {
   const { user: yo } = useAuth();
-  const { estado, cambiarEstado } = useUsuarios();
-  const { confirm, dialog } = useConfirm();
   const [filtroRol, setFiltroRol] = useState<FiltroRol>('TODOS');
   const [busqueda, setBusqueda] = useState('');
-  const busquedaAplicada = useDebouncedValue(busqueda);
+  const busquedaAplicada = useDebouncedValue(busqueda).trim();
+  // El rol y la búsqueda los aplica el backend: el total y las páginas cuentan solo lo que coincide.
+  const { estado, irA, cambiarEstado } = useUsuarios({
+    role: filtroRol === 'TODOS' ? undefined : filtroRol,
+    q: busquedaAplicada || undefined,
+  });
+  const { confirm, dialog } = useConfirm();
   const [procesando, setProcesando] = useState<string | null>(null);
   const [errorAccion, setErrorAccion] = useState('');
 
-  const visibles = useMemo(() => {
-    if (estado.status !== 'ok') return [];
-    const texto = busquedaAplicada.trim().toLowerCase();
-    return estado.usuarios.filter(
-      (u) =>
-        (filtroRol === 'TODOS' || u.role === filtroRol) &&
-        (!texto || u.nombre.toLowerCase().includes(texto) || u.email.includes(texto)),
-    );
-  }, [estado, filtroRol, busquedaAplicada]);
+  const visibles = estado.status === 'ok' ? estado.pagina.items : [];
+  const actualizando = estado.status === 'ok' && estado.actualizando;
 
   const alternarEstado = async (id: string, nombre: string, activo: boolean) => {
     if (
@@ -95,12 +93,6 @@ export function UsuariosPage() {
             onChange={setBusqueda}
             fieldClassName="field-filter filters-grow"
           />
-          {estado.status === 'ok' && (
-            <p className="muted filters-count" role="status">
-              Mostrando {visibles.length} de {estado.usuarios.length}{' '}
-              {estado.usuarios.length === 1 ? 'usuario' : 'usuarios'}
-            </p>
-          )}
         </div>
 
         {estado.status === 'cargando' && <LoadingState />}
@@ -114,7 +106,7 @@ export function UsuariosPage() {
           />
         )}
         {visibles.length > 0 && (
-          <div className="table-scroll">
+          <div className="table-scroll" aria-busy={actualizando}>
             <table>
               <thead>
                 <tr>
@@ -165,6 +157,9 @@ export function UsuariosPage() {
               </tbody>
             </table>
           </div>
+        )}
+        {estado.status === 'ok' && (
+          <Paginacion pagina={estado.pagina} onCambiar={irA} cargando={actualizando} />
         )}
       </section>
       {dialog}

@@ -4,15 +4,16 @@ import { EmptyState } from '@/shared/components/EmptyState';
 import { ErrorMessage } from '@/shared/components/ErrorMessage';
 import { LoadingState } from '@/shared/components/LoadingState';
 import { PageHeader } from '@/shared/components/PageHeader';
+import { Paginacion } from '@/shared/components/Paginacion';
 import { Select } from '@/shared/components/Select';
 import { formatearDuracion } from '@/shared/lib/formato';
 import { useOdontologos } from '../hooks/useOdontologos';
 import { useServiciosParaElegir } from '../hooks/useServiciosParaElegir';
 
-// Vista del paciente: odontólogos que aceptan citas, con filtro por servicio.
+// Vista del paciente: odontólogos que aceptan citas, por páginas y con filtro por servicio.
 export function OdontologosPage() {
   const [serviceId, setServiceId] = useState('');
-  const estado = useOdontologos(serviceId || undefined);
+  const { estado, irA } = useOdontologos(serviceId || undefined);
   const { servicios } = useServiciosParaElegir();
 
   return (
@@ -37,7 +38,7 @@ export function OdontologosPage() {
 
         {estado.status === 'cargando' && <LoadingState />}
         {estado.status === 'error' && <ErrorMessage>{estado.mensaje}</ErrorMessage>}
-        {estado.status === 'ok' && estado.odontologos.length === 0 && (
+        {estado.status === 'ok' && estado.pagina.total === 0 && (
           <EmptyState
             title={
               serviceId
@@ -46,9 +47,9 @@ export function OdontologosPage() {
             }
           />
         )}
-        {estado.status === 'ok' && estado.odontologos.length > 0 && (
-          <ul className="service-list">
-            {estado.odontologos.map((d) => (
+        {estado.status === 'ok' && estado.pagina.items.length > 0 && (
+          <ul className="service-list" aria-busy={estado.actualizando}>
+            {estado.pagina.items.map((d) => (
               <li key={d.id} className="service" data-testid={`odontologo-${d.id}`}>
                 <div className="cell-person">
                   <Avatar name={d.nombre} />
@@ -71,6 +72,9 @@ export function OdontologosPage() {
               </li>
             ))}
           </ul>
+        )}
+        {estado.status === 'ok' && (
+          <Paginacion pagina={estado.pagina} onCambiar={irA} cargando={estado.actualizando} />
         )}
       </section>
     </div>

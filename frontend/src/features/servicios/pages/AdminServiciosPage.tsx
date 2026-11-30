@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ActiveBadge } from '@/shared/components/ActiveBadge';
 import { Button } from '@/shared/components/Button';
@@ -8,6 +8,7 @@ import { ErrorMessage } from '@/shared/components/ErrorMessage';
 import { Icon } from '@/shared/components/Icon';
 import { LoadingState } from '@/shared/components/LoadingState';
 import { PageHeader } from '@/shared/components/PageHeader';
+import { Paginacion } from '@/shared/components/Paginacion';
 import { Select, type SelectOption } from '@/shared/components/Select';
 import { useConfirm } from '@/shared/hooks/useConfirm';
 import { formatearDuracion, formatearPrecio } from '@/shared/lib/formato';
@@ -21,23 +22,24 @@ const OPCIONES_FILTRO: SelectOption<Filtro>[] = [
   { value: 'DESHABILITADOS', label: 'Deshabilitados' },
 ];
 
-// Gestión del catálogo (ADMIN): ve todos los servicios, con su estado.
+const ACTIVO_SEGUN_FILTRO: Record<Filtro, boolean | undefined> = {
+  TODOS: undefined,
+  HABILITADOS: true,
+  DESHABILITADOS: false,
+};
+
+// Gestión del catálogo (ADMIN): ve todos los servicios, con su estado. El filtro de estado y la
+// paginación los aplica el backend.
 export function AdminServiciosPage() {
-  const { estado, cambiarEstado } = useServicios();
-  const { confirm, dialog } = useConfirm();
   const [filtro, setFiltro] = useState<Filtro>('TODOS');
+  const { estado, irA, cambiarEstado } = useServicios(ACTIVO_SEGUN_FILTRO[filtro]);
+  const { confirm, dialog } = useConfirm();
   const [procesando, setProcesando] = useState<string | null>(null);
   const [errorAccion, setErrorAccion] = useState('');
 
-  const visibles = useMemo(() => {
-    if (estado.status !== 'ok') return [];
-    return estado.servicios.filter(
-      (s) =>
-        filtro === 'TODOS' ||
-        (filtro === 'HABILITADOS' && s.activo) ||
-        (filtro === 'DESHABILITADOS' && !s.activo),
-    );
-  }, [estado, filtro]);
+  const visibles = estado.status === 'ok' ? estado.pagina.items : [];
+  const sinResultados = estado.status === 'ok' && estado.pagina.total === 0;
+  const actualizando = estado.status === 'ok' && estado.actualizando;
 
   const alternarEstado = async (id: string, nombre: string, activo: boolean) => {
     if (
@@ -56,8 +58,6 @@ export function AdminServiciosPage() {
     setProcesando(null);
     if (error) setErrorAccion(error);
   };
-
-  const catalogoVacio = estado.status === 'ok' && estado.servicios.length === 0;
 
   return (
     <div className="page">
@@ -87,20 +87,20 @@ export function AdminServiciosPage() {
         {(estado.status === 'error' || errorAccion) && (
           <ErrorMessage>{estado.status === 'error' ? estado.mensaje : errorAccion}</ErrorMessage>
         )}
-        {catalogoVacio && (
+        {sinResultados && filtro === 'TODOS' && (
           <EmptyState
             title="Todavía no hay servicios"
             description="Crea el primero con el botón Nuevo servicio."
           />
         )}
-        {estado.status === 'ok' && !catalogoVacio && visibles.length === 0 && (
+        {sinResultados && filtro !== 'TODOS' && (
           <EmptyState
             title="No hay servicios que coincidan"
             description="Prueba con otro estado."
           />
         )}
         {visibles.length > 0 && (
-          <div className="table-scroll">
+          <div className="table-scroll" aria-busy={actualizando}>
             <table>
               <thead>
                 <tr>
@@ -140,6 +140,9 @@ export function AdminServiciosPage() {
               </tbody>
             </table>
           </div>
+        )}
+        {estado.status === 'ok' && (
+          <Paginacion pagina={estado.pagina} onCambiar={irA} cargando={actualizando} />
         )}
       </section>
       {dialog}

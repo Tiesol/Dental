@@ -54,6 +54,9 @@ export type UserDetail = UserResponse & {
   odontologo: { nombre: string; especialidad: string; activo: boolean } | null;
 };
 
+// Filtros del listado de usuarios. q: cada palabra debe aparecer en el nombre, apellido o email.
+export type UserFiltersRequest = PageRequest & { role?: Role; q?: string };
+
 // Roles que crea el ADMIN; los pacientes se registran solos.
 export type StaffRole = 'ODONTOLOGO' | 'ADMIN';
 
@@ -100,6 +103,9 @@ export type CreateServiceRequest = {
   activo?: boolean;
 };
 
+// activo solo lo aplica el backend al ADMIN: el resto recibe siempre solo los habilitados.
+export type ServiceFiltersRequest = PageRequest & { activo?: boolean };
+
 // El estado se cambia aparte, con PATCH /services/:id/estado. null en el precio lo quita.
 export type UpdateServiceRequest = Partial<Omit<CreateServiceRequest, 'activo'>>;
 
@@ -136,6 +142,8 @@ export type CreateDentistRequest = {
 };
 
 export type UpdateDentistRequest = { nombre?: string; especialidad?: string };
+
+export type DentistFiltersRequest = PageRequest & { serviceId?: string };
 
 // ---- Disponibilidad (/dentists/:id/availability, /blocks y /slots) ----
 
@@ -192,10 +200,8 @@ export type CreateAppointmentRequest = {
 
 export type CuandoCitas = 'proximas' | 'historial';
 
-export type AppointmentFiltersRequest = {
+export type AppointmentFiltersRequest = PageRequest & {
   fecha?: string;
   estado?: EstadoCita;
   dentistId?: string;
-  limit?: number;
-  offset?: number;
 };

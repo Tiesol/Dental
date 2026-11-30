@@ -9,12 +9,13 @@ import { ErrorMessage } from '@/shared/components/ErrorMessage';
 import { Icon } from '@/shared/components/Icon';
 import { LoadingState } from '@/shared/components/LoadingState';
 import { PageHeader } from '@/shared/components/PageHeader';
+import { Paginacion } from '@/shared/components/Paginacion';
 import { useConfirm } from '@/shared/hooks/useConfirm';
 import { useOdontologosAdmin } from '../hooks/useOdontologosAdmin';
 
-// Gestión de odontólogos (ADMIN): todos, con su estado profesional y el de su cuenta.
+// Gestión de odontólogos (ADMIN): todos, por páginas, con su estado profesional y el de su cuenta.
 export function AdminOdontologosPage() {
-  const { estado, cambiarEstado } = useOdontologosAdmin();
+  const { estado, irA, cambiarEstado } = useOdontologosAdmin();
   const { confirm, dialog } = useConfirm();
   const [procesando, setProcesando] = useState<string | null>(null);
   const [errorAccion, setErrorAccion] = useState('');
@@ -55,14 +56,14 @@ export function AdminOdontologosPage() {
         {(estado.status === 'error' || errorAccion) && (
           <ErrorMessage>{estado.status === 'error' ? estado.mensaje : errorAccion}</ErrorMessage>
         )}
-        {estado.status === 'ok' && estado.odontologos.length === 0 && (
+        {estado.status === 'ok' && estado.pagina.total === 0 && (
           <EmptyState
             title="Todavía no hay odontólogos registrados"
             description="Registra el primero con el botón Nuevo odontólogo."
           />
         )}
-        {estado.status === 'ok' && estado.odontologos.length > 0 && (
-          <div className="table-scroll">
+        {estado.status === 'ok' && estado.pagina.items.length > 0 && (
+          <div className="table-scroll" aria-busy={estado.actualizando}>
             <table>
               <thead>
                 <tr>
@@ -76,7 +77,7 @@ export function AdminOdontologosPage() {
                 </tr>
               </thead>
               <tbody>
-                {estado.odontologos.map((d) => (
+                {estado.pagina.items.map((d) => (
                   <tr key={d.id} data-testid={`odontologo-${d.id}`}>
                     <td>
                       <div className="cell-person">
@@ -120,6 +121,9 @@ export function AdminOdontologosPage() {
               </tbody>
             </table>
           </div>
+        )}
+        {estado.status === 'ok' && (
+          <Paginacion pagina={estado.pagina} onCambiar={irA} cargando={estado.actualizando} />
         )}
       </section>
       {dialog}

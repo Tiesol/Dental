@@ -1096,11 +1096,6 @@ button {
   flex-grow: 3;
 }
 
-.filters-count {
-  width: 100%;
-  font-size: var(--text-sm);
-}
-
 /* relative: sin esto, el .sr-only del encabezado escapa del scroll y ensancha toda la página. */
 .table-scroll {
   position: relative;

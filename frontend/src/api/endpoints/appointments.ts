@@ -1,26 +1,19 @@
 import { http } from '../http';
+import { conQuery } from '../paginas';
 import type {
   AppointmentFiltersRequest,
   AppointmentResponse,
   CreateAppointmentRequest,
   CuandoCitas,
   EstadoCita,
+  Page,
 } from '../types';
-
-const conFiltros = (filtros: AppointmentFiltersRequest) => {
-  const query = new URLSearchParams(
-    Object.entries(filtros)
-      .filter(([, valor]) => valor !== undefined && valor !== '')
-      .map(([clave, valor]) => [clave, String(valor)]),
-  ).toString();
-  return query ? `/appointments?${query}` : '/appointments';
-};
 
 export const appointmentsApi = {
   reservar: (body: CreateAppointmentRequest) =>
     http.post<AppointmentResponse>('/appointments', body),
-  mias: (cuando: CuandoCitas, signal?: AbortSignal) =>
-    http.get<AppointmentResponse[]>(`/appointments/mine?cuando=${cuando}`, signal),
+  mias: (cuando: CuandoCitas, page: number, signal?: AbortSignal) =>
+    http.get<Page<AppointmentResponse>>(conQuery('/appointments/mine', { cuando, page }), signal),
   porId: (id: string, signal?: AbortSignal) =>
     http.get<AppointmentResponse>(`/appointments/${id}`, signal),
   reprogramar: (id: string, horaInicio: string) =>
@@ -33,14 +26,12 @@ export const appointmentsApi = {
 
   // Solo ADMIN
   todas: (filtros: AppointmentFiltersRequest = {}, signal?: AbortSignal) =>
-    http.get<AppointmentResponse[]>(conFiltros(filtros), signal),
+    http.get<Page<AppointmentResponse>>(conQuery('/appointments', filtros), signal),
 
   // Solo ODONTOLOGO
   agenda: (fecha?: string, signal?: AbortSignal) =>
-    http.get<AppointmentResponse[]>(
-      fecha ? `/dentists/me/agenda?fecha=${encodeURIComponent(fecha)}` : '/dentists/me/agenda',
-      signal,
-    ),
-  agendaProximas: (signal?: AbortSignal) =>
-    http.get<AppointmentResponse[]>('/dentists/me/agenda/upcoming', signal),
+    http.get<AppointmentResponse[]>(conQuery('/dentists/me/agenda', { fecha }), signal),
+  // Citas de los próximos días (las de hoy están en agenda), por páginas.
+  agendaProximas: (page: number, signal?: AbortSignal) =>
+    http.get<Page<AppointmentResponse>>(conQuery('/dentists/me/agenda/upcoming', { page }), signal),
 };

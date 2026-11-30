@@ -1,21 +1,29 @@
 import { http } from '../http';
+import { LIMITE_MAXIMO, conQuery, todasLasPaginas } from '../paginas';
 import type {
   CreateDentistRequest,
   DentistAdminResponse,
+  DentistFiltersRequest,
   DentistPublicResponse,
+  Page,
+  PageRequest,
   UpdateDentistRequest,
 } from '../types';
 
-const conFiltro = (serviceId?: string) =>
-  serviceId ? `/dentists?serviceId=${encodeURIComponent(serviceId)}` : '/dentists';
-
 // El mismo endpoint devuelve una vista distinta según el rol del token.
+const listarAdmin = (filtros: PageRequest = {}, signal?: AbortSignal) =>
+  http.get<Page<DentistAdminResponse>>(conQuery('/dentists', filtros), signal);
+
 export const dentistsApi = {
-  listar: (serviceId?: string, signal?: AbortSignal) =>
-    http.get<DentistPublicResponse[]>(conFiltro(serviceId), signal),
+  // Una página de quienes aceptan citas, opcionalmente solo los que realizan un servicio.
+  listar: (filtros: DentistFiltersRequest = {}, signal?: AbortSignal) =>
+    http.get<Page<DentistPublicResponse>>(conQuery('/dentists', filtros), signal),
 
   // Solo ADMIN
-  listarAdmin: () => http.get<DentistAdminResponse[]>('/dentists'),
+  listarAdmin,
+  // Todos, para el filtro por odontólogo.
+  todosAdmin: (signal?: AbortSignal) =>
+    todasLasPaginas((page) => listarAdmin({ page, limit: LIMITE_MAXIMO }, signal)),
   obtenerAdmin: (id: string) => http.get<DentistAdminResponse>(`/dentists/${id}`),
   crear: (body: CreateDentistRequest) => http.post<DentistAdminResponse>('/dentists', body),
   actualizar: (id: string, body: UpdateDentistRequest) =>

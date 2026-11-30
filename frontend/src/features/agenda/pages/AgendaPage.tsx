@@ -3,24 +3,25 @@ import { appointmentsApi } from '@/api/endpoints/appointments';
 import { ErrorMessage } from '@/shared/components/ErrorMessage';
 import { LoadingState } from '@/shared/components/LoadingState';
 import { PageHeader } from '@/shared/components/PageHeader';
+import { Paginacion } from '@/shared/components/Paginacion';
 import { useCarga } from '@/shared/hooks/useCarga';
+import { usePaginado } from '@/shared/hooks/usePaginado';
 import { TablaAgenda } from '../components/TablaAgenda';
 
 // Agenda del odontólogo autenticado: el backend la toma del token, nunca de un parámetro.
+// "Hoy" muestra el día completo; "Próximas" empieza mañana y se recorre por páginas, así una cita
+// nunca aparece en las dos tablas.
 export function AgendaPage() {
   const cargarHoy = useCallback(
     (signal: AbortSignal) => appointmentsApi.agenda(undefined, signal),
     [],
   );
   const cargarProximas = useCallback(
-    (signal: AbortSignal) => appointmentsApi.agendaProximas(signal),
+    (page: number, signal: AbortSignal) => appointmentsApi.agendaProximas(page, signal),
     [],
   );
   const { estado: hoy } = useCarga(cargarHoy);
-  const { estado: proximas } = useCarga(cargarProximas);
-
-  // "Próximas" también trae las de más tarde hoy; aquí solo se listan una vez, en "Hoy".
-  const idsDeHoy = new Set(hoy.status === 'ok' ? hoy.datos.map((cita) => cita.id) : []);
+  const { estado: proximas, irA } = usePaginado(cargarProximas);
 
   return (
     <div className="page">
@@ -42,9 +43,16 @@ export function AgendaPage() {
         {proximas.status === 'cargando' && <LoadingState />}
         {proximas.status === 'error' && <ErrorMessage>{proximas.mensaje}</ErrorMessage>}
         {proximas.status === 'ok' && (
-          <TablaAgenda
-            citas={proximas.datos.filter((cita) => !idsDeHoy.has(cita.id))}
-            vacio="No tienes citas próximas"
+          <div aria-busy={proximas.actualizando}>
+            <TablaAgenda citas={proximas.pagina.items} vacio="No tienes citas próximas" />
+          </div>
+        )}
+        {proximas.status === 'ok' && (
+          <Paginacion
+            pagina={proximas.pagina}
+            onCambiar={irA}
+            cargando={proximas.actualizando}
+            etiqueta="Páginas de próximas"
           />
         )}
       </section>

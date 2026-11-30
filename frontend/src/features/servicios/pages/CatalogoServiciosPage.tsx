@@ -3,12 +3,13 @@ import { ErrorMessage } from '@/shared/components/ErrorMessage';
 import { Icon } from '@/shared/components/Icon';
 import { LoadingState } from '@/shared/components/LoadingState';
 import { PageHeader } from '@/shared/components/PageHeader';
+import { Paginacion } from '@/shared/components/Paginacion';
 import { formatearDuracion, formatearPrecio } from '@/shared/lib/formato';
 import { useServicios } from '../hooks/useServicios';
 
-// Catálogo para el paciente: el backend solo devuelve los servicios habilitados.
+// Catálogo para el paciente, por páginas: el backend solo devuelve los servicios habilitados.
 export function CatalogoServiciosPage() {
-  const { estado } = useServicios();
+  const { estado, irA } = useServicios();
 
   return (
     <div className="page">
@@ -17,12 +18,12 @@ export function CatalogoServiciosPage() {
       {estado.status !== 'error' && (
         <section className="card card-flush">
           {estado.status === 'cargando' && <LoadingState />}
-          {estado.status === 'ok' && estado.servicios.length === 0 && (
+          {estado.status === 'ok' && estado.pagina.total === 0 && (
             <EmptyState title="Por ahora no hay servicios disponibles" />
           )}
-          {estado.status === 'ok' && estado.servicios.length > 0 && (
-            <ul className="service-list">
-              {estado.servicios.map((s) => (
+          {estado.status === 'ok' && estado.pagina.items.length > 0 && (
+            <ul className="service-list" aria-busy={estado.actualizando}>
+              {estado.pagina.items.map((s) => (
                 <li key={s.id} className="service" data-testid={`servicio-${s.id}`}>
                   <div className="service-text">
                     <h2>{s.nombre}</h2>
@@ -47,6 +48,9 @@ export function CatalogoServiciosPage() {
                 </li>
               ))}
             </ul>
+          )}
+          {estado.status === 'ok' && (
+            <Paginacion pagina={estado.pagina} onCambiar={irA} cargando={estado.actualizando} />
           )}
         </section>
       )}

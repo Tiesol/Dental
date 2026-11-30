@@ -44,7 +44,7 @@ function apiDeUsuarios(usuarios = [ADMIN, ANA]) {
       return HttpResponse.json({ ...usuario, activo: body.activo });
     }),
   );
-  return Object.assign(cambios, { consultas });
+  return { cambios, consultas };
 }
 
 function renderPagina() {
@@ -53,7 +53,7 @@ function renderPagina() {
 
 describe('UsuariosPage', () => {
   it('pide confirmación antes de deshabilitar y no llama a la API si se cancela', async () => {
-    const cambios = apiDeUsuarios();
+    const { cambios } = apiDeUsuarios();
     const user = userEvent.setup();
     renderPagina();
     const fila = await screen.findByTestId('usuario-u1');
@@ -67,7 +67,7 @@ describe('UsuariosPage', () => {
   });
 
   it('al confirmar deshabilita al usuario y actualiza su estado en la fila', async () => {
-    const cambios = apiDeUsuarios();
+    const { cambios } = apiDeUsuarios();
     const user = userEvent.setup();
     renderPagina();
     const fila = await screen.findByTestId('usuario-u1');
@@ -81,7 +81,7 @@ describe('UsuariosPage', () => {
   });
 
   it('habilitar no pide confirmación', async () => {
-    const cambios = apiDeUsuarios([ADMIN, { ...ANA, activo: false }]);
+    const { cambios } = apiDeUsuarios([ADMIN, { ...ANA, activo: false }]);
     const user = userEvent.setup();
     renderPagina();
     const fila = await screen.findByTestId('usuario-u1');
@@ -110,11 +110,13 @@ describe('UsuariosPage', () => {
 
     await user.type(screen.getByLabelText('Buscar'), 'ana');
 
-    await waitFor(() => expect(screen.queryByTestId('usuario-admin')).not.toBeInTheDocument());
-    expect(screen.getByTestId('usuario-u1')).toBeInTheDocument();
-    expect(screen.getByRole('navigation', { name: 'Paginación' })).toHaveTextContent(
-      'Mostrando 1–1 de 1',
+    await waitFor(() =>
+      expect(screen.getByRole('navigation', { name: 'Paginación' })).toHaveTextContent(
+        'Mostrando 1–1 de 1',
+      ),
     );
+    expect(screen.getByTestId('usuario-u1')).toBeInTheDocument();
+    expect(screen.queryByTestId('usuario-admin')).not.toBeInTheDocument();
     expect(consultas).toHaveBeenLastCalledWith({ page: '1', q: 'ana' });
   });
 
@@ -126,8 +128,13 @@ describe('UsuariosPage', () => {
 
     await elegirOpcion(user, screen.getByLabelText('Rol'), 'Administrador');
 
-    await waitFor(() => expect(screen.queryByTestId('usuario-u1')).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByRole('navigation', { name: 'Paginación' })).toHaveTextContent(
+        'Mostrando 1–1 de 1',
+      ),
+    );
     expect(screen.getByTestId('usuario-admin')).toBeInTheDocument();
+    expect(screen.queryByTestId('usuario-u1')).not.toBeInTheDocument();
     expect(consultas).toHaveBeenLastCalledWith({ page: '1', role: 'ADMIN' });
   });
 

@@ -32,12 +32,12 @@ function apiDeServicios(servicios = [servicioDePrueba()]) {
       return HttpResponse.json({ ...servicio, activo: body.activo });
     }),
   );
-  return Object.assign(cambios, { consultas });
+  return { cambios, consultas };
 }
 
 describe('AdminServiciosPage', () => {
   it('no deshabilita el servicio si se cancela la confirmación', async () => {
-    const cambios = apiDeServicios();
+    const { cambios } = apiDeServicios();
     const user = userEvent.setup();
     renderWithProviders(<AdminServiciosPage />);
     const fila = await screen.findByTestId('servicio-s1');
@@ -51,7 +51,7 @@ describe('AdminServiciosPage', () => {
   });
 
   it('deshabilita el servicio al confirmar', async () => {
-    const cambios = apiDeServicios();
+    const { cambios } = apiDeServicios();
     const user = userEvent.setup();
     renderWithProviders(<AdminServiciosPage />);
     const fila = await screen.findByTestId('servicio-s1');

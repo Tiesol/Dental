@@ -9,8 +9,9 @@ import { ErrorMessage } from '@/shared/components/ErrorMessage';
 import { EstadoCitaBadge } from '@/shared/components/EstadoCitaBadge';
 import { LoadingState } from '@/shared/components/LoadingState';
 import { PageHeader } from '@/shared/components/PageHeader';
+import { Paginacion } from '@/shared/components/Paginacion';
 import { SuccessMessage } from '@/shared/components/SuccessMessage';
-import { useCarga } from '@/shared/hooks/useCarga';
+import { usePaginado } from '@/shared/hooks/usePaginado';
 import { formatearFecha, formatearRangoHora } from '@/shared/lib/dates';
 
 const PESTANIAS: { valor: CuandoCitas; etiqueta: string }[] = [
@@ -18,14 +19,15 @@ const PESTANIAS: { valor: CuandoCitas; etiqueta: string }[] = [
   { valor: 'historial', etiqueta: 'Historial' },
 ];
 
-// Próximas citas e historial del paciente autenticado. La separación la hace el backend.
+// Próximas citas e historial del paciente autenticado, por páginas. La separación la hace el
+// backend; cada pestaña empieza en su primera página.
 export function MisCitasPage() {
   const [cuando, setCuando] = useState<CuandoCitas>('proximas');
   const cargar = useCallback(
-    (signal: AbortSignal) => appointmentsApi.mias(cuando, signal),
+    (page: number, signal: AbortSignal) => appointmentsApi.mias(cuando, page, signal),
     [cuando],
   );
-  const { estado } = useCarga(cargar);
+  const { estado, irA } = usePaginado(cargar);
   const { state } = useLocation() as { state: { exito?: string } | null };
   const pestanias = useRef<Partial<Record<CuandoCitas, HTMLButtonElement | null>>>({});
 
@@ -80,17 +82,17 @@ export function MisCitasPage() {
       >
         {estado.status === 'cargando' && <LoadingState />}
         {estado.status === 'error' && <ErrorMessage>{estado.mensaje}</ErrorMessage>}
-        {estado.status === 'ok' && estado.datos.length === 0 && cuando === 'proximas' && (
+        {estado.status === 'ok' && estado.pagina.total === 0 && cuando === 'proximas' && (
           <EmptyState
             title="No tienes citas próximas"
             description="Reserva una cita para verla aquí."
           />
         )}
-        {estado.status === 'ok' && estado.datos.length === 0 && cuando === 'historial' && (
+        {estado.status === 'ok' && estado.pagina.total === 0 && cuando === 'historial' && (
           <EmptyState title="Tu historial está vacío" />
         )}
-        {estado.status === 'ok' && estado.datos.length > 0 && (
-          <div className="table-scroll">
+        {estado.status === 'ok' && estado.pagina.items.length > 0 && (
+          <div className="table-scroll" aria-busy={estado.actualizando}>
             <table>
               <thead>
                 <tr>
@@ -105,7 +107,7 @@ export function MisCitasPage() {
                 </tr>
               </thead>
               <tbody>
-                {estado.datos.map((cita) => (
+                {estado.pagina.items.map((cita) => (
                   <tr key={cita.id} data-testid={`cita-${cita.id}`}>
                     <td className="cell-primary">{cita.servicio.nombre}</td>
                     <td>{cita.odontologo.nombre}</td>
@@ -129,6 +131,9 @@ export function MisCitasPage() {
               </tbody>
             </table>
           </div>
+        )}
+        {estado.status === 'ok' && (
+          <Paginacion pagina={estado.pagina} onCambiar={irA} cargando={estado.actualizando} />
         )}
       </section>
     </div>

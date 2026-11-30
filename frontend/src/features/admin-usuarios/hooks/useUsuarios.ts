@@ -1,45 +1,32 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback } from 'react';
 import { usersApi } from '@/api/endpoints/users';
-import type { UserDetail } from '@/api/types';
+import type { Role, UserDetail } from '@/api/types';
+import { usePaginado } from '@/shared/hooks/usePaginado';
 
-type Estado =
-  | { status: 'cargando' }
-  | { status: 'ok'; usuarios: UserDetail[] }
-  | { status: 'error'; mensaje: string };
+type Filtros = { role?: Role; q?: string };
 
-// Listado de usuarios para el ADMIN, con la acción de habilitar/deshabilitar en línea.
-export function useUsuarios() {
-  const [estado, setEstado] = useState<Estado>({ status: 'cargando' });
+// Listado de usuarios para el ADMIN, por páginas. El rol y la búsqueda los aplica el backend, así
+// el total coincide con lo que se puede recorrer. cambiarEstado actualiza la fila con la respuesta
+// y devuelve el mensaje de error o null.
+export function useUsuarios({ role, q }: Filtros) {
+  const cargar = useCallback(
+    (page: number, signal: AbortSignal) => usersApi.listar({ page, role, q }, signal),
+    [role, q],
+  );
+  const { estado, irA, actualizar } = usePaginado<UserDetail>(cargar);
 
-  useEffect(() => {
-    let activo = true;
-    usersApi
-      .listar()
-      .then((usuarios) => {
-        if (activo) setEstado({ status: 'ok', usuarios });
-      })
-      .catch((err: Error) => {
-        if (activo) setEstado({ status: 'error', mensaje: err.message });
-      });
-    return () => {
-      activo = false;
-    };
-  }, []);
+  const cambiarEstado = useCallback(
+    async (id: string, nuevo: boolean): Promise<string | null> => {
+      try {
+        const actualizado = await usersApi.cambiarEstado(id, nuevo);
+        actualizar((usuarios) => usuarios.map((u) => (u.id === id ? actualizado : u)));
+        return null;
+      } catch (err) {
+        return (err as Error).message;
+      }
+    },
+    [actualizar],
+  );
 
-  // Devuelve el mensaje de error (o null) para que la página lo muestre junto a la fila.
-  const cambiarEstado = useCallback(async (id: string, nuevo: boolean): Promise<string | null> => {
-    try {
-      const actualizado = await usersApi.cambiarEstado(id, nuevo);
-      setEstado((e) =>
-        e.status === 'ok'
-          ? { ...e, usuarios: e.usuarios.map((u) => (u.id === id ? actualizado : u)) }
-          : e,
-      );
-      return null;
-    } catch (err) {
-      return (err as Error).message;
-    }
-  }, []);
-
-  return { estado, cambiarEstado };
+  return { estado, irA, cambiarEstado };
 }

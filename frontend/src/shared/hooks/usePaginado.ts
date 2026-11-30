@@ -10,8 +10,9 @@ export type EstadoPaginado<T> =
 type Consulta<T> = (page: number, signal: AbortSignal) => Promise<Page<T>>;
 
 // Listado paginado con estado de carga. `cargar` debe venir de useCallback y depender de los
-// filtros: si cambia, se vuelve a la primera página. Mientras llega otra página (o una recarga) se
-// sigue mostrando la anterior con `actualizando`, así la tabla no parpadea ni se pierde el foco.
+// filtros: si cambia, se vuelve a la primera página y se muestra "cargando", como en useCarga.
+// Mientras llega otra página de la misma consulta (o una recarga) se sigue mostrando la anterior
+// con `actualizando`: la tabla no parpadea y los botones de paginación no pierden el foco.
 // `actualizar` cambia lo mostrado sin volver a pedirlo (p. ej. con la respuesta de un PATCH).
 export function usePaginado<T>(cargar: Consulta<T>) {
   const [navegacion, setNavegacion] = useState({ cargar, page: 1 });
@@ -83,7 +84,7 @@ function estadoVisible<T>(
       ? { status: 'ok', pagina: resultado.carga.datos, actualizando: false }
       : resultado.carga;
   }
-  if (resultado?.carga.status === 'ok') {
+  if (resultado?.cargar === cargar && resultado.carga.status === 'ok') {
     return { status: 'ok', pagina: resultado.carga.datos, actualizando: true };
   }
   return { status: 'cargando' };

@@ -10,13 +10,14 @@ import { ErrorMessage } from '@/shared/components/ErrorMessage';
 import { EstadoCitaBadge } from '@/shared/components/EstadoCitaBadge';
 import { LoadingState } from '@/shared/components/LoadingState';
 import { PageHeader } from '@/shared/components/PageHeader';
+import { Paginacion } from '@/shared/components/Paginacion';
 import { Select, type SelectOption } from '@/shared/components/Select';
 import { useCarga } from '@/shared/hooks/useCarga';
 import { useConfirm } from '@/shared/hooks/useConfirm';
+import { usePaginado } from '@/shared/hooks/usePaginado';
 import { formatearFecha, formatearRangoHora } from '@/shared/lib/dates';
 import { accionesPermitidas, etiquetaEstado } from '@/shared/lib/estados-cita';
 
-const LIMITE = 50;
 const ESTADOS: EstadoCita[] = ['PENDIENTE', 'CONFIRMADA', 'EN_ATENCION', 'FINALIZADA', 'CANCELADA'];
 const OPCIONES_ESTADO: SelectOption<EstadoCita | ''>[] = [
   { value: '', label: 'Todos' },
@@ -25,33 +26,35 @@ const OPCIONES_ESTADO: SelectOption<EstadoCita | ''>[] = [
 
 type Procesando = { citaId: string; accion: 'confirmar' | 'cancelar' };
 
-// Todas las citas (ADMIN): filtros, confirmar y cancelar. Los filtros los aplica el backend.
+// Todas las citas (ADMIN): filtros, confirmar y cancelar. Los filtros y las páginas los aplica el
+// backend; un filtro nuevo vuelve a la primera página.
 export function AdminCitasPage() {
   const { user } = useAuth();
   const [fecha, setFecha] = useState('');
   const [estado, setEstado] = useState<EstadoCita | ''>('');
   const [dentistId, setDentistId] = useState('');
-  const [offset, setOffset] = useState(0);
   const [procesando, setProcesando] = useState<Procesando | null>(null);
   const [errorAccion, setErrorAccion] = useState('');
   const { confirm, dialog } = useConfirm();
 
   const cargarCitas = useCallback(
-    (signal: AbortSignal) =>
+    (page: number, signal: AbortSignal) =>
       appointmentsApi.todas(
         {
           fecha: fecha || undefined,
           estado: estado || undefined,
           dentistId: dentistId || undefined,
-          limit: LIMITE,
-          offset,
+          page,
         },
         signal,
       ),
-    [fecha, estado, dentistId, offset],
+    [fecha, estado, dentistId],
   );
-  const cargarOdontologos = useCallback(() => dentistsApi.listarAdmin(), []);
-  const { estado: citas, recargar, actualizar } = useCarga(cargarCitas);
+  const cargarOdontologos = useCallback(
+    (signal: AbortSignal) => dentistsApi.todosAdmin(signal),
+    [],
+  );
+  const { estado: citas, irA, recargar, actualizar } = usePaginado(cargarCitas);
   const { estado: odontologos } = useCarga(cargarOdontologos);
 
   const opcionesOdontologo: SelectOption<string>[] = [
@@ -91,12 +94,6 @@ export function AdminCitasPage() {
     }
   };
 
-  // Un filtro nuevo siempre empieza en la primera página.
-  const alFiltrar = (cambio: () => void) => {
-    cambio();
-    setOffset(0);
-  };
-
   const enCurso = (citaId: string, accion: Procesando['accion']) =>
     procesando?.citaId === citaId && procesando.accion === accion;
 
@@ -109,7 +106,7 @@ export function AdminCitasPage() {
           <DateField
             label="Fecha"
             value={fecha}
-            onChange={(valor) => alFiltrar(() => setFecha(valor))}
+            onChange={setFecha}
             clearable
             fieldClassName="field-filter"
           />
@@ -118,25 +115,25 @@ export function AdminCitasPage() {
             label="Estado"
             value={estado}
             options={OPCIONES_ESTADO}
-            onChange={(valor) => alFiltrar(() => setEstado(valor))}
+            onChange={setEstado}
           />
           <Select
             variant="filter"
             label="Odontólogo"
             value={dentistId}
             options={opcionesOdontologo}
-            onChange={(valor) => alFiltrar(() => setDentistId(valor))}
+            onChange={setDentistId}
           />
         </div>
 
         {errorAccion && <ErrorMessage>{errorAccion}</ErrorMessage>}
         {citas.status === 'cargando' && <LoadingState />}
         {citas.status === 'error' && <ErrorMessage>{citas.mensaje}</ErrorMessage>}
-        {citas.status === 'ok' && citas.datos.length === 0 && (
+        {citas.status === 'ok' && citas.pagina.total === 0 && (
           <EmptyState title="No hay citas con estos filtros" />
         )}
-        {citas.status === 'ok' && citas.datos.length > 0 && (
-          <div className="table-scroll">
+        {citas.status === 'ok' && citas.pagina.items.length > 0 && (
+          <div className="table-scroll" aria-busy={citas.actualizando}>
             <table>
               <thead>
                 <tr>
@@ -151,7 +148,7 @@ export function AdminCitasPage() {
                 </tr>
               </thead>
               <tbody>
-                {citas.datos.map((cita) => {
+                {citas.pagina.items.map((cita) => {
                   const acciones = user ? accionesPermitidas(cita.estado, user.role) : [];
                   const ocupada = procesando?.citaId === cita.id;
                   return (
@@ -205,22 +202,9 @@ export function AdminCitasPage() {
             </table>
           </div>
         )}
-        <div className="paginacion">
-          <Button
-            variant="secondary"
-            disabled={offset === 0}
-            onClick={() => setOffset((actual) => Math.max(actual - LIMITE, 0))}
-          >
-            Anterior
-          </Button>
-          <Button
-            variant="secondary"
-            disabled={citas.status !== 'ok' || citas.datos.length < LIMITE}
-            onClick={() => setOffset((actual) => actual + LIMITE)}
-          >
-            Siguiente
-          </Button>
-        </div>
+        {citas.status === 'ok' && (
+          <Paginacion pagina={citas.pagina} onCambiar={irA} cargando={citas.actualizando} />
+        )}
       </section>
       {dialog}
     </div>

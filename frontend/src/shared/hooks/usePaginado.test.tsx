@@ -61,7 +61,7 @@ describe('usePaginado', () => {
   });
 
   it('si cambia la consulta (otro filtro) vuelve a la primera página', async () => {
-    const api = vi.fn((_filtro: string, page: number) => servidor(page));
+    const api = vi.fn((_filtro: string, page: number, _signal: AbortSignal) => servidor(page));
     const { result, rerender } = renderHook(
       ({ filtro }) =>
         usePaginado(
@@ -78,6 +78,24 @@ describe('usePaginado', () => {
     await waitFor(() =>
       expect(api).toHaveBeenLastCalledWith('habilitados', 1, expect.any(AbortSignal)),
     );
+  });
+
+  it('con otra consulta muestra "cargando": no deja a la vista resultados del filtro anterior', async () => {
+    const api = vi.fn((filtro: string, page: number, _signal: AbortSignal) =>
+      filtro === 'todos' ? servidor(page) : new Promise<Page<string>>(() => {}),
+    );
+    const { result, rerender } = renderHook(
+      ({ filtro }) =>
+        usePaginado(
+          useCallback((page: number, signal: AbortSignal) => api(filtro, page, signal), [filtro]),
+        ),
+      { initialProps: { filtro: 'todos' } },
+    );
+    await waitFor(() => expect(result.current.estado.status).toBe('ok'));
+
+    rerender({ filtro: 'habilitados' });
+
+    expect(result.current.estado).toEqual({ status: 'cargando' });
   });
 
   it('si la página pedida ya no existe (quedan menos filas), muestra la última', async () => {
