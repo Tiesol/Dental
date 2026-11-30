@@ -44,6 +44,7 @@ describe('Agenda del odontólogo (integración)', () => {
     });
 
   const ids = (body: unknown) => (body as { id: string }[]).map((c) => c.id);
+  const idsDePagina = (body: unknown) => ids((body as { items: unknown }).items);
 
   describe.each([
     ['GET /dentists/me/agenda', '/dentists/me/agenda'],
@@ -169,7 +170,7 @@ describe('Agenda del odontólogo (integración)', () => {
   });
 
   describe('GET /dentists/me/agenda/upcoming', () => {
-    it('devuelve solo las citas propias que no han empezado, de la más cercana a la más lejana', async () => {
+    it('devuelve las citas propias de los próximos días, de la más cercana a la más lejana', async () => {
       const { dentistId, token } = await odontologoConToken();
       const otro = await odontologoConToken();
       const lejana = await cita(dentistId, '2026-11-12T13:00:00.000Z', '2026-11-12T13:30:00.000Z');
@@ -180,7 +181,20 @@ describe('Agenda del odontólogo (integración)', () => {
       const res = await conToken(http().get(ruta('/dentists/me/agenda/upcoming')), token);
 
       expect(res.status).toBe(200);
-      expect(ids(res.body)).toEqual([cercana.id, lejana.id]);
+      expect(idsDePagina(res.body)).toEqual([cercana.id, lejana.id]);
+      expect(res.body).toMatchObject({ total: 2, page: 1, limit: 10, totalPages: 1 });
+    });
+
+    it('no repite las de más tarde hoy: ya están en la agenda del día', async () => {
+      const { dentistId, token } = await odontologoConToken();
+      // Lunes a las 23:00 en La Paz: todavía no empezó, pero es hoy.
+      await cita(dentistId, '2026-11-10T03:00:00.000Z', '2026-11-10T03:30:00.000Z');
+      // Martes a las 00:00 en La Paz: el primer instante del día siguiente.
+      const manana = await cita(dentistId, '2026-11-10T04:00:00.000Z', '2026-11-10T04:30:00.000Z');
+
+      const res = await conToken(http().get(ruta('/dentists/me/agenda/upcoming')), token);
+
+      expect(idsDePagina(res.body)).toEqual([manana.id]);
     });
 
     it.each(['CANCELADA', 'FINALIZADA'] as const)('no incluye las citas %s', async (estado) => {
@@ -189,27 +203,30 @@ describe('Agenda del odontólogo (integración)', () => {
 
       const res = await conToken(http().get(ruta('/dentists/me/agenda/upcoming')), token);
 
-      expect(res.body).toEqual([]);
+      expect(res.body).toEqual({ items: [], total: 0, page: 1, limit: 10, totalPages: 0 });
     });
 
-    it('respeta el limit', async () => {
+    it('pagina con page y limit y conserva el total', async () => {
       const { dentistId, token } = await odontologoConToken();
-      const primera = await cita(dentistId, '2026-11-10T13:00:00.000Z', '2026-11-10T13:30:00.000Z');
-      await cita(dentistId, '2026-11-11T13:00:00.000Z', '2026-11-11T13:30:00.000Z');
+      await cita(dentistId, '2026-11-10T13:00:00.000Z', '2026-11-10T13:30:00.000Z');
+      const segunda = await cita(dentistId, '2026-11-11T13:00:00.000Z', '2026-11-11T13:30:00.000Z');
 
       const res = await conToken(
-        http().get(ruta('/dentists/me/agenda/upcoming')).query({ limit: 1 }),
+        http().get(ruta('/dentists/me/agenda/upcoming')).query({ page: 2, limit: 1 }),
         token,
       );
 
-      expect(ids(res.body)).toEqual([primera.id]);
+      expect(idsDePagina(res.body)).toEqual([segunda.id]);
+      expect(res.body).toMatchObject({ total: 2, page: 2, limit: 1, totalPages: 2 });
     });
 
     it.each([
-      ['cero', { limit: 0 }],
-      ['mayor que 100', { limit: 101 }],
-      ['que no es un número', { limit: 'muchas' }],
-    ])('responde 400 con un limit %s', async (_caso, query) => {
+      ['un limit cero', { limit: 0 }],
+      ['un limit mayor que 100', { limit: 101 }],
+      ['un limit que no es un número', { limit: 'muchas' }],
+      ['una página cero', { page: 0 }],
+      ['una página que no es un número', { page: 'dos' }],
+    ])('responde 400 con %s', async (_caso, query) => {
       const { token } = await odontologoConToken();
 
       const res = await conToken(

@@ -211,10 +211,34 @@ describe('AppointmentsService', () => {
       };
       repository.findByPatient.mockResolvedValue([pasada, proxima]);
 
-      const citas = await service.findMine('p1', 'proximas');
+      const pagina = await service.findMine('p1', 'proximas', { page: 1, limit: 10 });
 
       expect(repository.findByPatient).toHaveBeenCalledWith('p1');
-      expect(citas).toEqual([proxima]);
+      expect(pagina).toEqual({ items: [proxima], total: 1, page: 1, limit: 10, totalPages: 1 });
+    });
+
+    it('pagina después de filtrar: el total es el de la pestaña, no el de todas sus citas', async () => {
+      const proximas = [10, 11, 12].map((dia) => ({
+        id: `c${dia}`,
+        horaInicio: new Date(`2026-11-${dia}T13:00:00.000Z`),
+        estado: 'PENDIENTE',
+      }));
+      const pasada = {
+        id: 'c2',
+        horaInicio: new Date('2026-11-02T13:00:00.000Z'),
+        estado: 'FINALIZADA',
+      };
+      repository.findByPatient.mockResolvedValue([pasada, ...proximas]);
+
+      const pagina = await service.findMine('p1', 'proximas', { page: 2, limit: 2 });
+
+      expect(pagina).toEqual({
+        items: [proximas[2]],
+        total: 3,
+        page: 2,
+        limit: 2,
+        totalPages: 2,
+      });
     });
   });
 
@@ -278,22 +302,30 @@ describe('AppointmentsService', () => {
       expect(availability.rangoDeFecha).toHaveBeenCalledWith('2026-11-12');
     });
 
-    it('las próximas se piden según la hora del reloj', async () => {
-      await service.proximasDelOdontologo('d1', 10);
+    it('las próximas empiezan con el día siguiente de la clínica: las de hoy ya están en la agenda del día', async () => {
+      const manana = new Date('2026-11-10T04:00:00.000Z');
+      availability.fechaClinica.mockReturnValue('2026-11-09');
+      availability.rangoDeFecha.mockReturnValue({ inicio: new Date(), fin: manana });
+      const pagina = { page: 2, limit: 5 };
 
-      expect(repository.findUpcoming).toHaveBeenCalledWith('d1', ahora, 10);
+      await service.proximasDelOdontologo('d1', pagina);
+
+      expect(availability.fechaClinica).toHaveBeenCalledWith(ahora);
+      expect(availability.rangoDeFecha).toHaveBeenCalledWith('2026-11-09');
+      expect(repository.findUpcoming).toHaveBeenCalledWith('d1', manana, pagina);
     });
   });
 
   describe('findAll', () => {
-    const paginacion = { limit: 50, offset: 0 };
+    const pagina = { page: 1, limit: 10 };
 
     it('no filtra por rango si no se indica una fecha', async () => {
-      await service.findAll(paginacion);
+      await service.findAll(pagina);
 
       expect(availability.rangoDeFecha).not.toHaveBeenCalled();
       expect(repository.findAll).toHaveBeenCalledWith(
-        expect.objectContaining({ rango: undefined, ...paginacion }),
+        { rango: undefined, estado: undefined, dentistId: undefined },
+        pagina,
       );
     });
 
@@ -301,10 +333,13 @@ describe('AppointmentsService', () => {
       const rango = { inicio: new Date(), fin: new Date() };
       availability.rangoDeFecha.mockReturnValue(rango);
 
-      await service.findAll({ ...paginacion, fecha: '2026-11-10' });
+      await service.findAll({ ...pagina, fecha: '2026-11-10', estado: 'CONFIRMADA' });
 
       expect(availability.rangoDeFecha).toHaveBeenCalledWith('2026-11-10');
-      expect(repository.findAll).toHaveBeenCalledWith(expect.objectContaining({ rango }));
+      expect(repository.findAll).toHaveBeenCalledWith(
+        { rango, estado: 'CONFIRMADA', dentistId: undefined },
+        pagina,
+      );
     });
   });
 });

@@ -197,7 +197,8 @@ describe('Odontólogos (integración)', () => {
         token,
       );
 
-      expect((res.body as { id: string }[]).map((d) => d.id)).toEqual([conServicio]);
+      expect((res.body.items as { id: string }[]).map((d) => d.id)).toEqual([conServicio]);
+      expect(res.body.total).toBe(1);
     });
 
     it('responde 404 si no existe', async () => {
@@ -234,7 +235,7 @@ describe('Odontólogos (integración)', () => {
       expect(cambio.status).toBe(200);
       expect(cambio.body.activo).toBe(false);
       const lista = await conToken(http().get(ruta('/dentists')), tokenPaciente);
-      expect(lista.body).toEqual([]);
+      expect(lista.body).toMatchObject({ items: [], total: 0 });
       const detalle = await conToken(http().get(ruta(`/dentists/${dentistId}`)), tokenPaciente);
       expect(detalle.status).toBe(404);
       const paraAdmin = await conToken(http().get(ruta(`/dentists/${dentistId}`)), admin);

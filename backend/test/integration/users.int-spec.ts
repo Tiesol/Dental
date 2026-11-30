@@ -146,8 +146,9 @@ describe('Usuarios (integración)', () => {
       const res = await conToken(http().get(ruta('/users')), token);
 
       expect(res.status).toBe(200);
-      expect(res.body).toHaveLength(2);
-      expect(res.body[0]).not.toHaveProperty('passwordHash');
+      expect(res.body.items).toHaveLength(2);
+      expect(res.body.total).toBe(2);
+      expect(res.body.items[0]).not.toHaveProperty('passwordHash');
     });
 
     it('edita el email y el perfil de un paciente', async () => {

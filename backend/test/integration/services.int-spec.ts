@@ -187,8 +187,19 @@ describe('Servicios (integración)', () => {
       const lista = await conToken(http().get(ruta('/services')), token);
       const detalle = await conToken(http().get(ruta(`/services/${servicio.id}`)), token);
 
-      expect((lista.body as { id: string }[]).map((s) => s.id)).toEqual([visible.id]);
+      expect((lista.body.items as { id: string }[]).map((s) => s.id)).toEqual([visible.id]);
+      expect(lista.body.total).toBe(1);
       expect(detalle.status).toBe(404);
+    });
+
+    it('un paciente no lo ve aunque pida los deshabilitados', async () => {
+      await deshabilitado();
+      const token = await tokenDePaciente();
+
+      const lista = await conToken(http().get(ruta('/services')).query({ activo: false }), token);
+
+      expect(lista.status).toBe(200);
+      expect(lista.body).toMatchObject({ items: [], total: 0 });
     });
 
     it('el ADMIN lo sigue viendo y puede volver a habilitarlo', async () => {
@@ -200,7 +211,7 @@ describe('Servicios (integración)', () => {
         admin,
       ).send({ activo: true });
 
-      expect((lista.body as { id: string }[]).map((s) => s.id)).toEqual([servicio.id]);
+      expect((lista.body.items as { id: string }[]).map((s) => s.id)).toEqual([servicio.id]);
       expect(habilitar.status).toBe(200);
       const enBd = await prisma.service.findUniqueOrThrow({ where: { id: servicio.id } });
       expect(enBd.activo).toBe(true);

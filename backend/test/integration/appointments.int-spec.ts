@@ -444,7 +444,8 @@ describe('Citas (integración)', () => {
       const res = await conToken(http().get(ruta('/appointments/mine')), uno.token);
 
       expect(res.status).toBe(200);
-      expect((res.body as { id: string }[]).map((c) => c.id)).toEqual([mia.id]);
+      expect((res.body.items as { id: string }[]).map((c) => c.id)).toEqual([mia.id]);
+      expect(res.body).toMatchObject({ total: 1, page: 1, limit: 10, totalPages: 1 });
     });
 
     it('separa próximas e historial, cada una en su orden', async () => {
@@ -475,20 +476,39 @@ describe('Citas (integración)', () => {
         token,
       );
 
-      expect((proximas.body as { id: string }[]).map((c) => c.id)).toEqual([cercana.id, lejana.id]);
-      expect((historial.body as { id: string }[]).map((c) => c.id)).toEqual([
-        cancelada.id,
-        pasada.id,
-      ]);
+      const ids = (body: { items: { id: string }[] }) => body.items.map((c) => c.id);
+      expect(ids(proximas.body)).toEqual([cercana.id, lejana.id]);
+      expect(ids(historial.body)).toEqual([cancelada.id, pasada.id]);
     });
 
-    it('responde 400 con un valor de cuando desconocido', async () => {
-      const { token } = await nuevoPaciente();
+    it('pagina cada pestaña por separado, con el total de esa pestaña', async () => {
+      const { dentistId, servicio } = await escenario();
+      const { paciente, token } = await nuevoPaciente();
+      const crear = (inicio: string, fin: string, estado?: 'FINALIZADA') =>
+        citaDePaciente(paciente.patient!.id, dentistId, servicio.id, inicio, fin, estado);
+      await crear('2026-11-10T13:00:00.000Z', '2026-11-10T13:30:00.000Z');
+      await crear('2026-11-11T13:00:00.000Z', '2026-11-11T13:30:00.000Z');
+      const tercera = await crear('2026-11-12T13:00:00.000Z', '2026-11-12T13:30:00.000Z');
+      await crear('2026-11-02T13:00:00.000Z', '2026-11-02T13:30:00.000Z', 'FINALIZADA');
 
       const res = await conToken(
-        http().get(ruta('/appointments/mine')).query({ cuando: 'ayer' }),
+        http().get(ruta('/appointments/mine')).query({ cuando: 'proximas', page: 2, limit: 2 }),
         token,
       );
+
+      expect(res.status).toBe(200);
+      expect((res.body.items as { id: string }[]).map((c) => c.id)).toEqual([tercera.id]);
+      expect(res.body).toMatchObject({ total: 3, page: 2, limit: 2, totalPages: 2 });
+    });
+
+    it.each([
+      ['un valor de cuando desconocido', { cuando: 'ayer' }],
+      ['una página cero', { page: 0 }],
+      ['un limit mayor que 100', { limit: 101 }],
+    ])('responde 400 con %s', async (_caso, query) => {
+      const { token } = await nuevoPaciente();
+
+      const res = await conToken(http().get(ruta('/appointments/mine')).query(query), token);
 
       expect(res.status).toBe(400);
     });
@@ -579,7 +599,7 @@ describe('Citas (integración)', () => {
 
   describe('GET /appointments', () => {
     const tokenDeAdmin = async () => loginComo(app, await crearAdmin(prisma));
-    const ids = (body: unknown) => (body as { id: string }[]).map((c) => c.id);
+    const ids = (body: unknown) => (body as { items: { id: string }[] }).items.map((c) => c.id);
 
     it('responde 401 sin token', async () => {
       const res = await http().get(ruta('/appointments'));
@@ -647,7 +667,7 @@ describe('Citas (integración)', () => {
       expect(ids(porOdontologo.body)).toEqual([nocturna.id]);
     });
 
-    it('pagina con limit y offset', async () => {
+    it('pagina con page y limit e informa el total de citas y de páginas', async () => {
       const { dentistId } = await escenario();
       const primera = await crearCita(prisma, {
         dentistId,
@@ -663,18 +683,60 @@ describe('Citas (integración)', () => {
 
       const pagina1 = await conToken(http().get(ruta('/appointments')).query({ limit: 1 }), token);
       const pagina2 = await conToken(
-        http().get(ruta('/appointments')).query({ limit: 1, offset: 1 }),
+        http().get(ruta('/appointments')).query({ page: 2, limit: 1 }),
         token,
       );
 
       expect(ids(pagina1.body)).toEqual([primera.id]);
       expect(ids(pagina2.body)).toEqual([segunda.id]);
+      expect(pagina2.body).toMatchObject({ total: 2, page: 2, limit: 1, totalPages: 2 });
+    });
+
+    it('el total cuenta solo las citas que cumplen los filtros', async () => {
+      const { dentistId } = await escenario();
+      await crearCita(prisma, {
+        dentistId,
+        horaInicio: new Date('2026-11-12T13:00:00.000Z'),
+        horaFin: new Date('2026-11-12T13:30:00.000Z'),
+        estado: 'CONFIRMADA',
+      });
+      await crearCita(prisma, {
+        dentistId,
+        horaInicio: new Date('2026-11-11T13:00:00.000Z'),
+        horaFin: new Date('2026-11-11T13:30:00.000Z'),
+      });
+      const token = await tokenDeAdmin();
+
+      const res = await conToken(
+        http().get(ruta('/appointments')).query({ estado: 'CONFIRMADA' }),
+        token,
+      );
+
+      expect(res.body).toMatchObject({ total: 1, page: 1, limit: 10, totalPages: 1 });
+    });
+
+    it('una página posterior a la última llega vacía, con el total real', async () => {
+      const { dentistId } = await escenario();
+      await crearCita(prisma, {
+        dentistId,
+        horaInicio: new Date('2026-11-12T13:00:00.000Z'),
+        horaFin: new Date('2026-11-12T13:30:00.000Z'),
+      });
+      const token = await tokenDeAdmin();
+
+      const res = await conToken(http().get(ruta('/appointments')).query({ page: 5 }), token);
+
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ items: [], total: 1, page: 5, limit: 10, totalPages: 1 });
     });
 
     it.each([
       ['limit mayor que 100', { limit: 101 }],
       ['limit cero', { limit: 0 }],
-      ['offset negativo', { offset: -1 }],
+      ['página cero', { page: 0 }],
+      ['página mayor que 10000', { page: 10_001 }],
+      ['página decimal', { page: 1.5 }],
+      ['offset, que ya no se usa', { offset: 10 }],
       ['estado desconocido', { estado: 'PERDIDA' }],
       ['dentistId mal formado', { dentistId: 'x' }],
       ['fecha que no existe', { fecha: '2026-02-30' }],
