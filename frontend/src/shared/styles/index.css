@@ -973,9 +973,43 @@ button {
 
 .paginacion {
   display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
   padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+.paginacion-resumen {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.paginacion-controles {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.paginacion-pagina {
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+/* Deshabilitado sin perder el foco: se ve como :disabled y no reacciona al pasar o presionar. */
+.btn[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn[aria-disabled='true']:active {
+  transform: none;
+}
+
+.btn-secondary[aria-disabled='true']:hover,
+.btn-secondary[aria-disabled='true']:active {
+  background: var(--surface);
 }
 
 /* ---- Reserva y horarios ---- */

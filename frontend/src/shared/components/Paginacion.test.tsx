@@ -38,25 +38,52 @@ describe('Paginacion', () => {
     expect(onCambiar.mock.calls).toEqual([[1], [3]]);
   });
 
-  it('en la primera página no deja retroceder', () => {
-    render(<Paginacion pagina={pagina({ page: 1 })} onCambiar={vi.fn()} />);
+  // aria-disabled y no disabled: el botón conserva el foco para quien navega con teclado.
+  it('en la primera página no deja retroceder', async () => {
+    const onCambiar = vi.fn();
+    const user = userEvent.setup();
+    render(<Paginacion pagina={pagina({ page: 1 })} onCambiar={onCambiar} />);
+    const anterior = screen.getByRole('button', { name: 'Anterior' });
 
-    expect(screen.getByRole('button', { name: 'Anterior' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Siguiente' })).toBeEnabled();
+    await user.click(anterior);
+
+    expect(anterior).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('button', { name: 'Siguiente' })).toHaveAttribute(
+      'aria-disabled',
+      'false',
+    );
+    expect(onCambiar).not.toHaveBeenCalled();
   });
 
-  it('en la última página no deja avanzar', () => {
-    render(<Paginacion pagina={pagina({ page: 3 })} onCambiar={vi.fn()} />);
+  it('en la última página no deja avanzar', async () => {
+    const onCambiar = vi.fn();
+    const user = userEvent.setup();
+    render(<Paginacion pagina={pagina({ page: 3 })} onCambiar={onCambiar} />);
+    const siguiente = screen.getByRole('button', { name: 'Siguiente' });
 
-    expect(screen.getByRole('button', { name: 'Siguiente' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Anterior' })).toBeEnabled();
+    await user.click(siguiente);
+
+    expect(siguiente).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('button', { name: 'Anterior' })).toHaveAttribute(
+      'aria-disabled',
+      'false',
+    );
+    expect(onCambiar).not.toHaveBeenCalled();
   });
 
-  it('mientras llega otra página no deja pedir más', () => {
-    render(<Paginacion pagina={pagina()} onCambiar={vi.fn()} cargando />);
+  it('mientras llega otra página no deja pedir más', async () => {
+    const onCambiar = vi.fn();
+    const user = userEvent.setup();
+    render(<Paginacion pagina={pagina()} onCambiar={onCambiar} cargando />);
 
-    expect(screen.getByRole('button', { name: 'Anterior' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Siguiente' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Anterior' }));
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }));
+
+    expect(onCambiar).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Siguiente' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 
   it('con una sola página muestra el conteo sin botones', () => {
