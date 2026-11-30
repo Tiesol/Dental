@@ -53,8 +53,8 @@ Los commits y PRs no llevan atribución a herramientas de IA: nada de `Co-Author
 
 **Ámbito** (opcional, pero si se usa debe ser uno de estos):
 
-- backend: `auth`, `users`, `dentists`, `services`, `availability`, `appointments`, `observations`, `prisma`, `common`, `config`
-- frontend: `reserva`, `mis-citas`, `agenda`, `servicios`, `odontologos`, `admin`, `cuenta`, `api`, `shared`, `e2e`
+- backend: `auth`, `users`, `dentists`, `services`, `availability`, `appointments`, `observations`, `odontograms`, `realtime`, `prisma`, `common`, `config`
+- frontend: `reserva`, `mis-citas`, `agenda`, `servicios`, `odontologos`, `admin`, `cuenta`, `odontograma`, `tiempo-real`, `api`, `shared`, `e2e`
 - transversales: `backend`, `frontend`, `docs`, `ci`, `deps`, `claude`
 
 Para agregar un ámbito nuevo (por ejemplo un módulo nuevo) se edita `commitlint.config.mjs` en el mismo PR que lo introduce.
