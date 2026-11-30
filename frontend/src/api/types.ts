@@ -3,6 +3,20 @@
 
 export type Role = 'PACIENTE' | 'ODONTOLOGO' | 'ADMIN';
 
+// ---- Listados paginados ----
+
+// Respuesta de todos los listados: una página y el total de filas que cumplen los filtros.
+export type Page<T> = {
+  items: T[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+};
+
+// La primera página es la 1. Sin limit, el backend usa 10 (máximo 100).
+export type PageRequest = { page?: number; limit?: number };
+
 export type UserResponse = {
   id: string;
   email: string;
