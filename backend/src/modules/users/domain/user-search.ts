@@ -1,7 +1,14 @@
-export function terminosDeBusqueda(_texto: string | undefined): string[] {
-  throw new Error('sin implementar');
+import { NOMBRE_ADMIN } from './public-user';
+
+// Búsqueda del listado de usuarios: cada palabra debe aparecer en el email, el nombre o el apellido,
+// sin distinguir mayúsculas. Separar por palabras permite encontrar "Ana Pérez" aunque nombre y
+// apellido sean campos distintos.
+export function terminosDeBusqueda(texto: string | undefined): string[] {
+  const palabras = (texto ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+  return [...new Set(palabras)];
 }
 
-export function coincideConNombreAdmin(_termino: string): boolean {
-  throw new Error('sin implementar');
+// El ADMIN no tiene perfil y se muestra como "Administrador": la búsqueda también lo encuentra así.
+export function coincideConNombreAdmin(termino: string): boolean {
+  return NOMBRE_ADMIN.toLowerCase().includes(termino.toLowerCase());
 }
