@@ -1,8 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { HorarioNoDisponibleError } from '../../common/errors/domain-error';
+import { offsetOf, Page, PageRequest } from '../../common/pagination/page';
 import { lockDentist } from '../../prisma/dentist-lock';
 import { PrismaService, Tx } from '../../prisma/prisma.service';
+import { readPage } from '../../prisma/read-page';
 import {
   AppointmentFilters,
   AppointmentStatus,
@@ -92,40 +94,49 @@ export class AppointmentsRepository {
     return rows.map(toView);
   }
 
-  // Misma definición de "próxima" que en el historial del paciente.
-  async findUpcoming(dentistId: string, ahora: Date, limit: number): Promise<AppointmentView[]> {
-    const rows = await this.prisma.appointment.findMany({
-      where: {
-        dentistId,
-        estado: { notIn: ['CANCELADA', 'FINALIZADA'] },
-        horaInicio: { gt: ahora },
-      },
-      include: withRelations,
-      orderBy: { horaInicio: 'asc' },
-      take: limit,
-    });
-    return rows.map(toView);
+  // Citas que empiezan desde `desde`, sin canceladas ni finalizadas, de la más cercana a la más
+  // lejana.
+  findUpcoming(dentistId: string, desde: Date, page: PageRequest): Promise<Page<AppointmentView>> {
+    const where: Prisma.AppointmentWhereInput = {
+      dentistId,
+      estado: { notIn: ['CANCELADA', 'FINALIZADA'] },
+      horaInicio: { gte: desde },
+    };
+    return this.readPage(where, [{ horaInicio: 'asc' }, { id: 'asc' }], page);
   }
 
-  async findAll({
-    rango,
-    estado,
-    dentistId,
-    limit,
-    offset,
-  }: AppointmentFilters): Promise<AppointmentView[]> {
-    const rows = await this.prisma.appointment.findMany({
-      where: {
-        ...(rango ? { horaInicio: { gte: rango.inicio, lt: rango.fin } } : {}),
-        ...(estado ? { estado } : {}),
-        ...(dentistId ? { dentistId } : {}),
+  findAll(
+    { rango, estado, dentistId }: AppointmentFilters,
+    page: PageRequest,
+  ): Promise<Page<AppointmentView>> {
+    const where: Prisma.AppointmentWhereInput = {
+      ...(rango ? { horaInicio: { gte: rango.inicio, lt: rango.fin } } : {}),
+      ...(estado ? { estado } : {}),
+      ...(dentistId ? { dentistId } : {}),
+    };
+    return this.readPage(where, [{ horaInicio: 'desc' }, { id: 'asc' }], page);
+  }
+
+  private readPage(
+    where: Prisma.AppointmentWhereInput,
+    orderBy: Prisma.AppointmentOrderByWithRelationInput[],
+    page: PageRequest,
+  ): Promise<Page<AppointmentView>> {
+    return readPage(
+      this.prisma,
+      {
+        count: this.prisma.appointment.count({ where }),
+        rows: this.prisma.appointment.findMany({
+          where,
+          include: withRelations,
+          orderBy,
+          skip: offsetOf(page),
+          take: page.limit,
+        }),
       },
-      include: withRelations,
-      orderBy: { horaInicio: 'desc' },
-      take: limit,
-      skip: offset,
-    });
-    return rows.map(toView);
+      page,
+      toView,
+    );
   }
 }
 

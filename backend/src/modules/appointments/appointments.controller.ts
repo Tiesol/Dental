@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { pageRequestOf } from '../../common/pagination/page.query';
 import { Roles } from '../../common/decorators/roles.decorator';
 import type { CurrentUserData } from '../../common/types/current-user';
 import { AppointmentsService } from './appointments.service';
@@ -26,14 +27,14 @@ export class AppointmentsController {
   // Declarada antes que :id para que "mine" no se interprete como un id.
   @Get('mine')
   @Roles('PACIENTE')
-  @ApiOperation({ summary: 'Mis citas: próximas, historial o todas (solo PACIENTE)' })
+  @ApiOperation({ summary: 'Mis citas por páginas: próximas, historial o todas (solo PACIENTE)' })
   findMine(@CurrentUser() user: CurrentUserData, @Query() query: ListMyAppointmentsQuery) {
-    return this.appointmentsService.findMine(user.patientId!, query.cuando);
+    return this.appointmentsService.findMine(user.patientId!, query.cuando, pageRequestOf(query));
   }
 
   @Get()
   @Roles('ADMIN')
-  @ApiOperation({ summary: 'Todas las citas, con filtros (solo ADMIN)' })
+  @ApiOperation({ summary: 'Todas las citas por páginas, con filtros (solo ADMIN)' })
   findAll(@Query() query: ListAppointmentsQuery) {
     return this.appointmentsService.findAll(query);
   }

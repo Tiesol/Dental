@@ -1,7 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { offsetOf, Page, PageRequest } from '../../common/pagination/page';
+import { Role } from '../../common/types/role';
 import { PrismaService } from '../../prisma/prisma.service';
+import { readPage } from '../../prisma/read-page';
 import { NewPatientUser, NewStaffUser, UserChanges, UserRecord } from './domain/user';
+import { TerminoDeBusqueda } from './domain/user-search';
 
 const withProfiles = { patient: true, dentist: true } satisfies Prisma.UserInclude;
 
@@ -22,12 +26,40 @@ export class UsersRepository {
     return row ? toRecord(row) : null;
   }
 
-  async findAll(): Promise<UserRecord[]> {
-    const rows = await this.prisma.user.findMany({
-      include: withProfiles,
-      orderBy: { createdAt: 'asc' },
-    });
-    return rows.map(toRecord);
+  // Cada término debe aparecer en el email, el nombre o el apellido del perfil, sin distinguir
+  // mayúsculas; si incluyeAdmin, también lo cumple el ADMIN (que no tiene perfil).
+  findAll(
+    filters: { role?: Role; busqueda: TerminoDeBusqueda[] },
+    page: PageRequest,
+  ): Promise<Page<UserRecord>> {
+    const contiene = (texto: string) => ({ contains: texto, mode: 'insensitive' as const });
+    const where: Prisma.UserWhereInput = {
+      ...(filters.role ? { role: filters.role } : {}),
+      AND: filters.busqueda.map(({ texto, incluyeAdmin }) => ({
+        OR: [
+          { email: contiene(texto) },
+          { patient: { is: { nombre: contiene(texto) } } },
+          { patient: { is: { apellido: contiene(texto) } } },
+          { dentist: { is: { nombre: contiene(texto) } } },
+          ...(incluyeAdmin ? [{ role: 'ADMIN' as const }] : []),
+        ],
+      })),
+    };
+    return readPage(
+      this.prisma,
+      {
+        count: this.prisma.user.count({ where }),
+        rows: this.prisma.user.findMany({
+          where,
+          include: withProfiles,
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+          skip: offsetOf(page),
+          take: page.limit,
+        }),
+      },
+      page,
+      toRecord,
+    );
   }
 
   // Crea el usuario con rol PACIENTE y su perfil Patient en una sola operación.

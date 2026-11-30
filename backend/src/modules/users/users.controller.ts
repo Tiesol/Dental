@@ -8,6 +8,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -16,6 +17,7 @@ import type { CurrentUserData } from '../../common/types/current-user';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { ChangeStatusDto } from './dto/change-status.dto';
 import { CreateUserDto } from './dto/create-user.dto';
+import { ListUsersQuery } from './dto/list-users.query';
 import { UpdateMyProfileDto } from './dto/update-my-profile.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UsersService } from './users.service';
@@ -53,9 +55,11 @@ export class UsersController {
 
   @Get()
   @Roles('ADMIN')
-  @ApiOperation({ summary: 'Lista todos los usuarios con su perfil (solo ADMIN)' })
-  findAll() {
-    return this.usersService.findAll();
+  @ApiOperation({
+    summary: 'Usuarios con su perfil, por páginas; filtros ?role= y ?q= (solo ADMIN)',
+  })
+  findAll(@Query() query: ListUsersQuery) {
+    return this.usersService.findAll(query);
   }
 
   @Post()

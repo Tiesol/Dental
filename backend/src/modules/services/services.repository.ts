@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { Service } from '@prisma/client';
+import { offsetOf, Page, PageRequest } from '../../common/pagination/page';
 import { PrismaService, Tx } from '../../prisma/prisma.service';
+import { readPage } from '../../prisma/read-page';
 import { NewService, ServiceChanges, ServiceRecord } from './domain/service';
 
 // Único punto de acceso a la tabla Service con Prisma.
@@ -8,12 +10,23 @@ import { NewService, ServiceChanges, ServiceRecord } from './domain/service';
 export class ServicesRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findAll(options: { soloActivos: boolean }): Promise<ServiceRecord[]> {
-    const rows = await this.prisma.service.findMany({
-      where: options.soloActivos ? { activo: true } : {},
-      orderBy: { nombre: 'asc' },
-    });
-    return rows.map(toRecord);
+  // activo: solo habilitados (true), solo deshabilitados (false) o todos (sin indicar).
+  findAll(filters: { activo?: boolean }, page: PageRequest): Promise<Page<ServiceRecord>> {
+    const where = filters.activo === undefined ? {} : { activo: filters.activo };
+    return readPage(
+      this.prisma,
+      {
+        count: this.prisma.service.count({ where }),
+        rows: this.prisma.service.findMany({
+          where,
+          orderBy: { nombre: 'asc' },
+          skip: offsetOf(page),
+          take: page.limit,
+        }),
+      },
+      page,
+      toRecord,
+    );
   }
 
   async findById(id: string, tx?: Tx): Promise<ServiceRecord | null> {

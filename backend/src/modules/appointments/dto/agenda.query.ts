@@ -1,6 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
-import { IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import { IsOptional, IsString } from 'class-validator';
+import { PageQuery } from '../../../common/pagination/page.query';
 
 export class AgendaQuery {
   // Aquí solo se exige un texto; que la fecha exista lo valida el dominio (FechaInvalidaError).
@@ -10,12 +10,5 @@ export class AgendaQuery {
   fecha?: string;
 }
 
-export class UpcomingAgendaQuery {
-  @ApiPropertyOptional({ default: 50, minimum: 1, maximum: 100 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt({ message: 'limit debe ser un número entero' })
-  @Min(1, { message: 'limit debe ser al menos 1' })
-  @Max(100, { message: 'limit admite hasta 100' })
-  limit: number = 50;
-}
+// Las próximas citas se piden por páginas, como el resto de los listados.
+export class UpcomingAgendaQuery extends PageQuery {}

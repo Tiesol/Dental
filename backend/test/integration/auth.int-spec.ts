@@ -167,8 +167,8 @@ describe('Auth (integración)', () => {
 
       const res = await conToken(http().get(ruta('/users')), token).expect(200);
 
-      expect(res.body).toHaveLength(2);
-      for (const u of res.body as object[]) {
+      expect(res.body.items).toHaveLength(2);
+      for (const u of res.body.items as object[]) {
         expect(u).not.toHaveProperty('passwordHash');
       }
     });

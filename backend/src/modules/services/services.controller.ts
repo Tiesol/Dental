@@ -1,10 +1,11 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import type { CurrentUserData } from '../../common/types/current-user';
 import { ChangeServiceStatusDto } from './dto/change-service-status.dto';
 import { CreateServiceDto } from './dto/create-service.dto';
+import { ListServicesQuery } from './dto/list-services.query';
 import { UpdateServiceDto } from './dto/update-service.dto';
 import { ServicesService } from './services.service';
 
@@ -15,9 +16,11 @@ export class ServicesController {
   constructor(private readonly servicesService: ServicesService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Catálogo de servicios (ADMIN: todos; resto: solo habilitados)' })
-  findAll(@CurrentUser() user: CurrentUserData) {
-    return this.servicesService.findAll(user.role);
+  @ApiOperation({
+    summary: 'Catálogo de servicios por páginas (ADMIN: todos y ?activo=; resto: solo habilitados)',
+  })
+  findAll(@CurrentUser() user: CurrentUserData, @Query() query: ListServicesQuery) {
+    return this.servicesService.findAll(user.role, query);
   }
 
   @Get(':id')

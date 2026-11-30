@@ -3,6 +3,8 @@ import {
   RecursoNoEncontradoError,
   ServiciosInexistentesError,
 } from '../../common/errors/domain-error';
+import { mapPage, Page } from '../../common/pagination/page';
+import { pageRequestOf } from '../../common/pagination/page.query';
 import { Role } from '../../common/types/role';
 import type { Tx } from '../../prisma/prisma.service';
 import { ServicesService } from '../services/services.service';
@@ -10,6 +12,7 @@ import { UsersService } from '../users/users.service';
 import { DentistChanges, DentistPublicView, DentistRecord } from './domain/dentist';
 import { idsUnicos, puedeVerOdontologo, toPublicView } from './domain/dentist-rules';
 import { CreateDentistDto } from './dto/create-dentist.dto';
+import { ListDentistsQuery } from './dto/list-dentists.query';
 import { UpdateDentistDto } from './dto/update-dentist.dto';
 import { DentistsRepository } from './dentists.repository';
 
@@ -25,10 +28,13 @@ export class DentistsService {
     private readonly services: ServicesService,
   ) {}
 
-  async findAll(role: Role, serviceId?: string): Promise<DentistView[]> {
+  async findAll(role: Role, query: ListDentistsQuery): Promise<Page<DentistView>> {
     const esAdmin = role === 'ADMIN';
-    const rows = await this.dentists.findAll({ soloDisponibles: !esAdmin, serviceId });
-    return esAdmin ? rows : rows.map(toPublicView);
+    const page = await this.dentists.findAll(
+      { soloDisponibles: !esAdmin, serviceId: query.serviceId },
+      pageRequestOf(query),
+    );
+    return esAdmin ? page : mapPage(page, toPublicView);
   }
 
   // Un odontólogo que no acepta citas responde 404 a quien no es ADMIN.

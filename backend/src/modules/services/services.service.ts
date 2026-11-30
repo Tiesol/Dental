@@ -3,11 +3,14 @@ import {
   NombreDeServicioDuplicadoError,
   RecursoNoEncontradoError,
 } from '../../common/errors/domain-error';
+import { Page, toPage } from '../../common/pagination/page';
+import { pageRequestOf } from '../../common/pagination/page.query';
 import { Role } from '../../common/types/role';
 import type { Tx } from '../../prisma/prisma.service';
 import { ServiceChanges, ServiceRecord } from './domain/service';
 import { normalizarNombreServicio, puedeVerServicio } from './domain/service-rules';
 import { CreateServiceDto } from './dto/create-service.dto';
+import { ListServicesQuery } from './dto/list-services.query';
 import { UpdateServiceDto } from './dto/update-service.dto';
 import { ServicesRepository } from './services.repository';
 
@@ -16,9 +19,14 @@ import { ServicesRepository } from './services.repository';
 export class ServicesService {
   constructor(private readonly services: ServicesRepository) {}
 
-  // ADMIN ve todos; PACIENTE y ODONTOLOGO solo los habilitados.
-  findAll(role: Role): Promise<ServiceRecord[]> {
-    return this.services.findAll({ soloActivos: role !== 'ADMIN' });
+  // ADMIN ve todos y puede filtrar por estado; PACIENTE y ODONTOLOGO solo los habilitados, aunque
+  // pidan los deshabilitados.
+  async findAll(role: Role, query: ListServicesQuery): Promise<Page<ServiceRecord>> {
+    const page = pageRequestOf(query);
+    if (role !== 'ADMIN' && query.activo === false) {
+      return toPage([], 0, page);
+    }
+    return this.services.findAll({ activo: role === 'ADMIN' ? query.activo : true }, page);
   }
 
   // Un servicio deshabilitado responde 404 a quien no es ADMIN: para él no existe en el catálogo.

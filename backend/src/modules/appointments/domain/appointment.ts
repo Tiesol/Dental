@@ -29,6 +29,4 @@ export type AppointmentFilters = {
   rango?: { inicio: Date; fin: Date };
   estado?: AppointmentStatus;
   dentistId?: string;
-  limit: number;
-  offset: number;
 };

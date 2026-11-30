@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { RecursoNoEncontradoError } from '../../common/errors/domain-error';
+import { Page, PageRequest, paginate } from '../../common/pagination/page';
+import { pageRequestOf } from '../../common/pagination/page.query';
 import { Clock } from '../../common/time/clock';
 import { CurrentUserData } from '../../common/types/current-user';
 import type { Tx } from '../../prisma/prisma.service';
@@ -93,9 +95,14 @@ export class AppointmentsService {
     });
   }
 
-  async findMine(patientId: string, cuando?: CuandoCitas): Promise<AppointmentView[]> {
+  // Las citas de un paciente son pocas: se filtran con la regla de dominio y luego se pagina.
+  async findMine(
+    patientId: string,
+    cuando: CuandoCitas | undefined,
+    page: PageRequest,
+  ): Promise<Page<AppointmentView>> {
     const citas = await this.appointments.findByPatient(patientId);
-    return filtrarPorCuando(citas, cuando, this.clock.now());
+    return paginate(filtrarPorCuando(citas, cuando, this.clock.now()), page);
   }
 
   async findOne(id: string, user: CurrentUserData): Promise<AppointmentView> {
@@ -104,14 +111,15 @@ export class AppointmentsService {
     return cita;
   }
 
-  findAll(query: ListAppointmentsQuery): Promise<AppointmentView[]> {
-    return this.appointments.findAll({
-      rango: query.fecha ? this.availability.rangoDeFecha(query.fecha) : undefined,
-      estado: query.estado,
-      dentistId: query.dentistId,
-      limit: query.limit,
-      offset: query.offset,
-    });
+  findAll(query: ListAppointmentsQuery): Promise<Page<AppointmentView>> {
+    return this.appointments.findAll(
+      {
+        rango: query.fecha ? this.availability.rangoDeFecha(query.fecha) : undefined,
+        estado: query.estado,
+        dentistId: query.dentistId,
+      },
+      pageRequestOf(query),
+    );
   }
 
   // Reglas comunes a reprogramar y cancelar. El estado se relee con el odontólogo bloqueado, por
@@ -135,8 +143,12 @@ export class AppointmentsService {
     return this.appointments.findAgenda(dentistId, this.availability.rangoDeFecha(dia));
   }
 
-  proximasDelOdontologo(dentistId: string, limit: number): Promise<AppointmentView[]> {
-    return this.appointments.findUpcoming(dentistId, this.clock.now(), limit);
+  // Desde el primer instante de mañana en la clínica: las de hoy ya salen en la agenda del día y
+  // así ninguna cita aparece dos veces ni descuadra las páginas.
+  proximasDelOdontologo(dentistId: string, page: PageRequest): Promise<Page<AppointmentView>> {
+    const hoy = this.availability.fechaClinica(this.clock.now());
+    const { fin: manana } = this.availability.rangoDeFecha(hoy);
+    return this.appointments.findUpcoming(dentistId, manana, page);
   }
 
   private async assertDisponible(

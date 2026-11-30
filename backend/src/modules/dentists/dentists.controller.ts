@@ -28,10 +28,11 @@ export class DentistsController {
 
   @Get()
   @ApiOperation({
-    summary: 'Odontólogos (ADMIN: todos; resto: solo los que aceptan citas). Filtro ?serviceId=',
+    summary:
+      'Odontólogos por páginas (ADMIN: todos; resto: solo los que aceptan citas). Filtro ?serviceId=',
   })
   findAll(@CurrentUser() user: CurrentUserData, @Query() query: ListDentistsQuery) {
-    return this.dentistsService.findAll(user.role, query.serviceId);
+    return this.dentistsService.findAll(user.role, query);
   }
 
   @Get(':id')

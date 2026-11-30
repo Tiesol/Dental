@@ -1,6 +1,7 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { pageRequestOf } from '../../common/pagination/page.query';
 import { Roles } from '../../common/decorators/roles.decorator';
 import type { CurrentUserData } from '../../common/types/current-user';
 import { AppointmentsService } from './appointments.service';
@@ -21,8 +22,8 @@ export class AgendaController {
   }
 
   @Get('upcoming')
-  @ApiOperation({ summary: 'Mis próximas citas (solo ODONTOLOGO)' })
+  @ApiOperation({ summary: 'Mis citas de los próximos días, por páginas (solo ODONTOLOGO)' })
   findUpcoming(@CurrentUser() user: CurrentUserData, @Query() query: UpcomingAgendaQuery) {
-    return this.appointmentsService.proximasDelOdontologo(user.dentistId!, query.limit);
+    return this.appointmentsService.proximasDelOdontologo(user.dentistId!, pageRequestOf(query));
   }
 }

@@ -5,13 +5,17 @@ import {
   PasswordActualIncorrectaError,
   RecursoNoEncontradoError,
 } from '../../common/errors/domain-error';
+import { mapPage, Page } from '../../common/pagination/page';
+import { pageRequestOf } from '../../common/pagination/page.query';
 import { PasswordHasher } from '../../common/security/password-hasher';
 import { normalizeEmail } from '../auth/domain/normalize-email';
 import { construirCambiosDePerfil } from './domain/profile-changes';
 import { toUserDetail } from './domain/public-user';
+import { coincideConNombreAdmin, terminosDeBusqueda } from './domain/user-search';
 import { NewPatientUser, NewStaffUser, UserDetail, UserRecord } from './domain/user';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { CreateUserDto } from './dto/create-user.dto';
+import { ListUsersQuery } from './dto/list-users.query';
 import { UpdateMyProfileDto } from './dto/update-my-profile.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UsersRepository } from './users.repository';
@@ -40,9 +44,13 @@ export class UsersService {
 
   // ---- Gestión por el ADMIN ----
 
-  async findAll(): Promise<UserDetail[]> {
-    const rows = await this.users.findAll();
-    return rows.map(toUserDetail);
+  async findAll(query: ListUsersQuery): Promise<Page<UserDetail>> {
+    const busqueda = terminosDeBusqueda(query.q).map((texto) => ({
+      texto,
+      incluyeAdmin: coincideConNombreAdmin(texto),
+    }));
+    const page = await this.users.findAll({ role: query.role, busqueda }, pageRequestOf(query));
+    return mapPage(page, toUserDetail);
   }
 
   async findOne(id: string): Promise<UserDetail> {

@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { offsetOf, Page, PageRequest } from '../../common/pagination/page';
 import { PrismaService, Tx } from '../../prisma/prisma.service';
+import { readPage } from '../../prisma/read-page';
 import { DentistChanges, DentistRecord } from './domain/dentist';
 
 const withRelations = {
@@ -17,10 +19,10 @@ export class DentistsRepository {
 
   // soloDisponibles: profesional y cuenta habilitados. serviceId: solo quienes lo realizan
   // (y, si soloDisponibles, solo si ese servicio está habilitado).
-  async findAll(options: {
-    soloDisponibles: boolean;
-    serviceId?: string;
-  }): Promise<DentistRecord[]> {
+  findAll(
+    options: { soloDisponibles: boolean; serviceId?: string },
+    page: PageRequest,
+  ): Promise<Page<DentistRecord>> {
     const where: Prisma.DentistWhereInput = {
       ...(options.soloDisponibles ? { activo: true, user: { activo: true } } : {}),
       ...(options.serviceId
@@ -34,12 +36,21 @@ export class DentistsRepository {
           }
         : {}),
     };
-    const rows = await this.prisma.dentist.findMany({
-      where,
-      include: withRelations,
-      orderBy: { nombre: 'asc' },
-    });
-    return rows.map(toRecord);
+    return readPage(
+      this.prisma,
+      {
+        count: this.prisma.dentist.count({ where }),
+        rows: this.prisma.dentist.findMany({
+          where,
+          include: withRelations,
+          orderBy: [{ nombre: 'asc' }, { id: 'asc' }],
+          skip: offsetOf(page),
+          take: page.limit,
+        }),
+      },
+      page,
+      toRecord,
+    );
   }
 
   async findById(id: string, tx?: Tx): Promise<DentistRecord | null> {

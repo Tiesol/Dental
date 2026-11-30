@@ -1,5 +1,8 @@
 import { NOMBRE_ADMIN } from './public-user';
 
+// Una palabra de la búsqueda; incluyeAdmin indica que también encuentra al ADMIN por su rótulo.
+export type TerminoDeBusqueda = { texto: string; incluyeAdmin: boolean };
+
 // Búsqueda del listado de usuarios: cada palabra debe aparecer en el email, el nombre o el apellido,
 // sin distinguir mayúsculas. Separar por palabras permite encontrar "Ana Pérez" aunque nombre y
 // apellido sean campos distintos.

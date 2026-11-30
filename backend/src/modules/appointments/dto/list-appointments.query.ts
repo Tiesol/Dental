@@ -1,11 +1,11 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator';
+import { IsIn, IsOptional, IsString, IsUUID } from 'class-validator';
+import { PageQuery } from '../../../common/pagination/page.query';
 import type { AppointmentStatus } from '../domain/appointment';
 
 const ESTADOS = ['PENDIENTE', 'CONFIRMADA', 'EN_ATENCION', 'FINALIZADA', 'CANCELADA'];
 
-export class ListAppointmentsQuery {
+export class ListAppointmentsQuery extends PageQuery {
   // Aquí solo se exige un texto; que la fecha exista lo valida el dominio (FechaInvalidaError).
   @ApiPropertyOptional({ example: '2026-11-10', description: 'Día en la zona de la clínica' })
   @IsOptional()
@@ -21,19 +21,4 @@ export class ListAppointmentsQuery {
   @IsOptional()
   @IsUUID('all', { message: 'dentistId debe ser un id válido' })
   dentistId?: string;
-
-  @ApiPropertyOptional({ default: 50, minimum: 1, maximum: 100 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt({ message: 'limit debe ser un número entero' })
-  @Min(1, { message: 'limit debe ser al menos 1' })
-  @Max(100, { message: 'limit admite hasta 100' })
-  limit: number = 50;
-
-  @ApiPropertyOptional({ default: 0, minimum: 0 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt({ message: 'offset debe ser un número entero' })
-  @Min(0, { message: 'offset no puede ser negativo' })
-  offset: number = 0;
 }
