@@ -179,6 +179,33 @@ export type SlotResponse = { inicio: string; fin: string };
 
 export type EstadoCita = 'PENDIENTE' | 'CONFIRMADA' | 'EN_ATENCION' | 'FINALIZADA' | 'CANCELADA';
 
+// ---- Odontograma ----
+
+export type Superficie = 'VESTIBULAR' | 'LINGUAL' | 'MESIAL' | 'DISTAL' | 'OCLUSAL';
+export type TipoDeHallazgo =
+  | 'CARIES'
+  | 'OBTURACION'
+  | 'SELLANTE'
+  | 'FRACTURA'
+  | 'CORONA'
+  | 'ENDODONCIA'
+  | 'IMPLANTE'
+  | 'AUSENTE'
+  | 'EXTRACCION_INDICADA';
+
+// pieza en notación FDI (11-18, 21-28, 31-38, 41-48). superficie null: hallazgo de pieza completa.
+export type Hallazgo = { pieza: number; superficie: Superficie | null; tipo: TipoDeHallazgo };
+
+export type OdontogramaResponse = {
+  id: string;
+  appointmentId: string;
+  // Inicio de la cita en que se registró.
+  fecha: string;
+  odontologo: { id: string; nombre: string };
+  hallazgos: Hallazgo[];
+  actualizadoEn: string;
+};
+
 export type AppointmentResponse = {
   id: string;
   horaInicio: string;

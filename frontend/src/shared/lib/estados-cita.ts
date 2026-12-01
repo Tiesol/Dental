@@ -6,6 +6,7 @@ export type AccionCita =
   | 'confirmar'
   | 'iniciar-atencion'
   | 'registrar-observacion'
+  | 'registrar-odontograma'
   | 'finalizar';
 
 // Único lugar que decide cómo se ve cada estado y qué acciones ofrece por rol (ARQUITECTURA.md

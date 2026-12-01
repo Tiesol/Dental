@@ -11,6 +11,8 @@ export const TOKEN_DE_PRUEBA = 'token-de-prueba';
 // Handlers por defecto: el caso feliz de cada endpoint existente.
 // Cada test sobreescribe lo que necesita con server.use(...).
 export const handlers = [
+  // Historial de odontogramas vacío: los detalles de cita lo piden siempre.
+  http.get(`${API}/appointments/:id/odontograms`, () => HttpResponse.json([])),
   http.post(`${API}/auth/login`, async ({ request }) => {
     const body = (await request.json()) as LoginRequest;
     if (

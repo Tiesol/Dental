@@ -2,6 +2,7 @@ import type {
   AppointmentResponse,
   DentistAdminResponse,
   DentistPublicResponse,
+  OdontogramaResponse,
   Page,
   ServiceResponse,
   UserDetail,
@@ -75,6 +76,20 @@ export function odontologoPublicoDePrueba(
     nombre: 'Dra. Laura Gómez',
     especialidad: 'Odontología general',
     servicios: [{ id: 's1', nombre: 'Limpieza dental', duracionMin: 30 }],
+    ...overrides,
+  };
+}
+
+export function odontogramaDePrueba(
+  overrides: Partial<OdontogramaResponse> = {},
+): OdontogramaResponse {
+  return {
+    id: 'o1',
+    appointmentId: 'c1',
+    fecha: '2026-11-10T13:00:00.000Z',
+    odontologo: { id: 'd1', nombre: 'Dra. Laura Gómez' },
+    hallazgos: [],
+    actualizadoEn: '2026-11-10T13:20:00.000Z',
     ...overrides,
   };
 }
