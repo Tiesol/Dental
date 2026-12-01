@@ -1,11 +1,22 @@
-import { PrismaClient } from '@prisma/client';
+import { DentalFinding, PrismaClient, ToothSurface } from '@prisma/client';
 import { hash } from 'bcryptjs';
 
-// Datos mínimos para desarrollo: un ADMIN y un ODONTOLOGO.
-// Los pacientes se registran desde el frontend o con POST /api/v1/auth/register.
+// Datos mínimos para desarrollo: un ADMIN y dos odontólogos, más una paciente de demostración
+// con historial de odontogramas. Los demás pacientes se registran desde el frontend o con
+// POST /api/v1/auth/register.
 const prisma = new PrismaClient();
 
 const tramo = (desde: number, hasta: number): [number, number] => [desde * 60, hasta * 60];
+
+// Instante de un día relativo a hoy, a una hora de la clínica (La Paz, UTC-4, sin horario de
+// verano). 07:00 queda fuera del horario de atención: las citas de la demo no ocupan turnos.
+function diaEnClinica(diasDesdeHoy: number, hora: string): Date {
+  const hoyEnClinica = new Date(Date.now() - 4 * 60 * 60 * 1000);
+  hoyEnClinica.setUTCDate(hoyEnClinica.getUTCDate() + diasDesdeHoy);
+  return new Date(`${hoyEnClinica.toISOString().slice(0, 10)}T${hora}:00-04:00`);
+}
+
+type HallazgoSeed = [pieza: number, superficie: ToothSurface | null, tipo: DentalFinding];
 
 function proximoViernesUtc(horaUtc: number): Date {
   const fecha = new Date();
@@ -145,10 +156,106 @@ async function main() {
     });
   }
 
+  const mariana = await sembrarPacienteDeDemostracion(laura.id);
+
   console.log(
-    `Seed listo: ${admin.email}, ${odontologo.email}, ${ortodoncista.email}, ` +
+    `Seed listo: ${admin.email}, ${odontologo.email}, ${ortodoncista.email}, ${mariana}, ` +
       `${servicios.length} servicios y horarios de atención`,
   );
+}
+
+// Paciente con tres odontogramas con la Dra. Laura Gómez: uno de hace seis meses, otro de hace
+// un mes y el de la cita de hoy, que está EN_ATENCION. Además, una cita PENDIENTE la próxima
+// semana para probar los avisos en tiempo real (el ADMIN la confirma y la paciente lo ve sin
+// recargar). Sus citas se recrean en cada corrida para que las fechas sigan siendo relativas a hoy.
+async function sembrarPacienteDeDemostracion(dentistId: string): Promise<string> {
+  const user = await prisma.user.upsert({
+    where: { email: 'mariana@mail.com' },
+    update: {},
+    create: {
+      email: 'mariana@mail.com',
+      passwordHash: await hash('Paciente12345', 10),
+      role: 'PACIENTE',
+      patient: { create: { nombre: 'Mariana', apellido: 'Quispe', telefono: '70012345' } },
+    },
+    include: { patient: true },
+  });
+  const patientId = user.patient!.id;
+
+  const anteriores = await prisma.appointment.findMany({
+    where: { patientId },
+    select: { id: true },
+  });
+  const ids = anteriores.map(({ id }) => id);
+  await prisma.odontogram.deleteMany({ where: { appointmentId: { in: ids } } });
+  await prisma.observation.deleteMany({ where: { appointmentId: { in: ids } } });
+  await prisma.appointment.deleteMany({ where: { id: { in: ids } } });
+
+  const consulta = await prisma.service.findUniqueOrThrow({
+    where: { nombre: 'Consulta y diagnóstico' },
+  });
+  const cita = async (
+    diasDesdeHoy: number,
+    estado: 'PENDIENTE' | 'EN_ATENCION' | 'FINALIZADA',
+    observacion: string | null,
+    hallazgos: HallazgoSeed[] | null,
+  ) => {
+    const horaInicio = diaEnClinica(diasDesdeHoy, '07:00');
+    await prisma.appointment.create({
+      data: {
+        patientId,
+        dentistId,
+        serviceId: consulta.id,
+        horaInicio,
+        horaFin: new Date(horaInicio.getTime() + consulta.duracionMin * 60 * 1000),
+        estado,
+        ...(observacion ? { observation: { create: { texto: observacion } } } : {}),
+        ...(hallazgos
+          ? {
+              odontogram: {
+                create: {
+                  findings: {
+                    create: hallazgos.map(([pieza, superficie, tipo]) => ({
+                      pieza,
+                      superficie,
+                      tipo,
+                    })),
+                  },
+                },
+              },
+            }
+          : {}),
+      },
+    });
+  };
+
+  await cita(-182, 'FINALIZADA', 'Primera consulta: caries en 16 y 36; extraer el 48.', [
+    [16, 'OCLUSAL', 'CARIES'],
+    [36, 'OCLUSAL', 'CARIES'],
+    [38, null, 'AUSENTE'],
+    [46, 'OCLUSAL', 'SELLANTE'],
+    [48, null, 'EXTRACCION_INDICADA'],
+  ]);
+  await cita(-30, 'FINALIZADA', 'Se obturaron 16 y 36 y se extrajo el 48. Caries nueva en 26.', [
+    [16, 'OCLUSAL', 'OBTURACION'],
+    [26, 'MESIAL', 'CARIES'],
+    [36, 'OCLUSAL', 'OBTURACION'],
+    [38, null, 'AUSENTE'],
+    [46, 'OCLUSAL', 'SELLANTE'],
+    [48, null, 'AUSENTE'],
+  ]);
+  await cita(0, 'EN_ATENCION', null, [
+    [11, null, 'FRACTURA'],
+    [16, 'OCLUSAL', 'OBTURACION'],
+    [26, 'MESIAL', 'OBTURACION'],
+    [36, 'OCLUSAL', 'OBTURACION'],
+    [38, null, 'AUSENTE'],
+    [46, 'OCLUSAL', 'SELLANTE'],
+    [48, null, 'AUSENTE'],
+  ]);
+  await cita(7, 'PENDIENTE', null, null);
+
+  return user.email;
 }
 
 main()
