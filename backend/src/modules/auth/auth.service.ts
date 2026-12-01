@@ -3,12 +3,14 @@ import { JwtService } from '@nestjs/jwt';
 import {
   CredencialesInvalidasError,
   EmailYaRegistradoError,
+  TokenInvalidoError,
   UsuarioNoDisponibleError,
 } from '../../common/errors/domain-error';
 import { toPublicUser } from '../users/domain/public-user';
 import { CurrentUserData } from '../../common/types/current-user';
 import { PublicUser, UserRecord } from '../users/domain/user';
 import { UsersService } from '../users/users.service';
+import { toCurrentUser } from './domain/current-user';
 import { normalizeEmail } from './domain/normalize-email';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
@@ -64,8 +66,20 @@ export class AuthService {
     return { accessToken, user: toPublicUser(user) };
   }
 
-  sesionDelToken(_token: string): Promise<SesionDeToken> {
-    throw new Error('sin implementar');
+  // Para el WebSocket, que recibe el token en un mensaje y no pasa por Passport. Igual que la
+  // estrategia JWT: firma y vencimiento, y luego el usuario debe seguir existiendo y activo.
+  async sesionDelToken(token: string): Promise<SesionDeToken> {
+    let payload: JwtPayload & { exp: number };
+    try {
+      payload = await this.jwt.verifyAsync<JwtPayload & { exp: number }>(token);
+    } catch {
+      throw new TokenInvalidoError();
+    }
+    const user = await this.users.findById(payload.sub);
+    if (!user || !user.activo) {
+      throw new UsuarioNoDisponibleError();
+    }
+    return { user: toCurrentUser(user), expira: new Date(payload.exp * 1000) };
   }
 
   async me(userId: string): Promise<PublicUser> {

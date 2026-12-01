@@ -4,6 +4,7 @@ import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { CurrentUserData } from '../../common/types/current-user';
 import { UsersService } from '../users/users.service';
+import { toCurrentUser } from './domain/current-user';
 import { JwtPayload } from './jwt-payload';
 
 // Estrategia Passport: valida la firma y expiración del Bearer token y construye request.user.
@@ -27,12 +28,6 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     if (!user || !user.activo) {
       throw new UnauthorizedException('Usuario no disponible');
     }
-    return {
-      userId: user.id,
-      email: user.email,
-      role: user.role,
-      ...(user.patient ? { patientId: user.patient.id } : {}),
-      ...(user.dentist ? { dentistId: user.dentist.id } : {}),
-    };
+    return toCurrentUser(user);
   }
 }

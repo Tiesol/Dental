@@ -21,6 +21,10 @@ export class ObservationsService {
   ): Promise<{ texto: string; createdAt: Date }> {
     const cita = await this.appointments.findOne(appointmentId, user);
     assertPuedeRegistrarObservacion(cita);
-    return this.observations.create(appointmentId, texto.trim());
+    const observacion = await this.observations.create(appointmentId, texto.trim());
+    // Se relee la cita para avisar con la observación incluida, igual que la ve GET /:id.
+    const actualizada = await this.appointments.findOne(appointmentId, user);
+    this.realtime.publicarCita(actualizada, 'OBSERVACION', user.userId);
+    return observacion;
   }
 }

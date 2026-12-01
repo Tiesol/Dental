@@ -1,4 +1,5 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { WsAdapter } from '@nestjs/platform-ws';
 import { DomainErrorFilter } from './common/filters/domain-error.filter';
 
 export const API_PREFIX = 'api/v1';
@@ -12,4 +13,6 @@ export function setupApp(app: INestApplication) {
   );
   app.useGlobalFilters(new DomainErrorFilter());
   app.enableCors({ origin: process.env.FRONTEND_URL ?? 'http://localhost:5173' });
+  // WebSocket nativo (paquete ws) sobre el mismo servidor HTTP, para los avisos en tiempo real.
+  app.useWebSocketAdapter(new WsAdapter(app));
 }

@@ -20,7 +20,8 @@ import { calcularHoraFin } from './domain/end-time';
 import { CreateAppointmentDto } from './dto/create-appointment.dto';
 import { ListAppointmentsQuery } from './dto/list-appointments.query';
 
-// Casos de uso de la cita.
+// Casos de uso de la cita. Cada cambio se avisa en tiempo real después de confirmar la
+// transacción, a quien puede ver la cita.
 @Injectable()
 export class AppointmentsService {
   constructor(
@@ -32,10 +33,10 @@ export class AppointmentsService {
 
   // Todo dentro de la transacción con el odontólogo bloqueado: se vuelve a validar justo antes de
   // insertar, para resistir dos solicitudes casi simultáneas (PDF sección 6).
-  reservar(dto: CreateAppointmentDto, user: CurrentUserData): Promise<AppointmentView> {
+  async reservar(dto: CreateAppointmentDto, user: CurrentUserData): Promise<AppointmentView> {
     const patientId = user.patientId!;
     const horaInicio = new Date(dto.horaInicio);
-    return this.appointments.withDentistLock(dto.dentistId, async (tx) => {
+    const cita = await this.appointments.withDentistLock(dto.dentistId, async (tx) => {
       const { duracionMin } = await this.availability.assertReservable(
         dto.dentistId,
         dto.serviceId,
@@ -50,6 +51,8 @@ export class AppointmentsService {
         horaFin: calcularHoraFin(horaInicio, duracionMin),
       });
     });
+    this.realtime.publicarCita(cita, 'RESERVA', user.userId);
+    return cita;
   }
 
   // Misma transacción y mismas validaciones que reservar. Se excluye la propia cita al calcular
@@ -61,7 +64,7 @@ export class AppointmentsService {
     user: CurrentUserData,
   ): Promise<AppointmentView> {
     const horaInicio = new Date(nuevaHora);
-    return this.modificar(id, user, async (cita, tx) => {
+    const movida = await this.modificar(id, user, async (cita, tx) => {
       const { duracionMin } = await this.availability.assertReservable(
         cita.odontologo.id,
         cita.servicio.id,
@@ -73,13 +76,17 @@ export class AppointmentsService {
         horaFin: calcularHoraFin(horaInicio, duracionMin),
       });
     });
+    this.realtime.publicarCita(movida, 'REPROGRAMACION', user.userId);
+    return movida;
   }
 
   // El horario queda libre de inmediato: una cita CANCELADA no ocupa la agenda.
-  cancelar(id: string, user: CurrentUserData): Promise<AppointmentView> {
-    return this.modificar(id, user, (cita, tx) =>
+  async cancelar(id: string, user: CurrentUserData): Promise<AppointmentView> {
+    const cancelada = await this.modificar(id, user, (cita, tx) =>
       this.appointments.updateEstado(tx, cita.id, 'CANCELADA'),
     );
+    this.realtime.publicarCita(cancelada, 'ESTADO', user.userId);
+    return cancelada;
   }
 
   // Primero la propiedad (403), luego la transición. El estado y la observación se releen con el
@@ -90,12 +97,14 @@ export class AppointmentsService {
     user: CurrentUserData,
   ): Promise<AppointmentView> {
     const { odontologo } = await this.findOne(id, user);
-    return this.appointments.withDentistLock(odontologo.id, async (tx) => {
+    const actualizada = await this.appointments.withDentistLock(odontologo.id, async (tx) => {
       const cita = await this.getOrThrow(id, tx);
       assertTransicionPermitida(cita.estado, hacia, user.role);
       assertPuedeFinalizar(hacia, cita.observacion);
       return this.appointments.updateEstado(tx, id, hacia);
     });
+    this.realtime.publicarCita(actualizada, 'ESTADO', user.userId);
+    return actualizada;
   }
 
   // Las citas de un paciente son pocas: se filtran con la regla de dominio y luego se pagina.

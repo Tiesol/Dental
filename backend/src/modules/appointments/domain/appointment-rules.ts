@@ -19,17 +19,25 @@ export function assertHorarioReservable(horaInicio: Date, slots: Intervalo[], ah
   }
 }
 
-// La ven el paciente dueño, el odontólogo asignado y el ADMIN. El resto recibe 403, no 404
-// (E2E 07 del PDF).
+// La ven el paciente dueño, el odontólogo asignado y el ADMIN. También decide quién recibe los
+// avisos en tiempo real de la cita.
+export function puedeVerCita(
+  cita: Pick<AppointmentView, 'paciente' | 'odontologo'>,
+  user: Pick<CurrentUserData, 'role' | 'patientId' | 'dentistId'>,
+): boolean {
+  return (
+    user.role === 'ADMIN' ||
+    (user.role === 'PACIENTE' && cita.paciente.id === user.patientId) ||
+    (user.role === 'ODONTOLOGO' && cita.odontologo.id === user.dentistId)
+  );
+}
+
+// El resto recibe 403, no 404 (E2E 07 del PDF).
 export function assertPuedeVerCita(
   cita: Pick<AppointmentView, 'paciente' | 'odontologo'>,
   user: Pick<CurrentUserData, 'role' | 'patientId' | 'dentistId'>,
 ): void {
-  const puede =
-    user.role === 'ADMIN' ||
-    (user.role === 'PACIENTE' && cita.paciente.id === user.patientId) ||
-    (user.role === 'ODONTOLOGO' && cita.odontologo.id === user.dentistId);
-  if (!puede) {
+  if (!puedeVerCita(cita, user)) {
     throw new AccesoDenegadoACitaError();
   }
 }
