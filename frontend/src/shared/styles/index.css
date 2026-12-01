@@ -1606,3 +1606,64 @@ tbody tr:last-child td {
     transform: none;
   }
 }
+
+/* Avisos en tiempo real: abajo a la derecha, sin tapar el contenido en móvil. */
+.avisos {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  left: 1rem;
+  z-index: 50;
+  pointer-events: none;
+}
+
+.avisos-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: 26rem;
+  margin: 0 0 0 auto;
+  padding: 0;
+  list-style: none;
+}
+
+.aviso {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.75rem 0.875rem;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--primary);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-sm);
+  box-shadow: 0 6px 20px rgb(23 32 51 / 0.14);
+  pointer-events: auto;
+}
+
+.aviso span {
+  flex: 1;
+}
+
+.aviso-cerrar {
+  min-width: 2rem;
+  min-height: 2rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--text-lg);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.aviso-cerrar:hover {
+  background: var(--surface-sunken);
+  color: var(--text);
+}
+
+.aviso-cerrar:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}

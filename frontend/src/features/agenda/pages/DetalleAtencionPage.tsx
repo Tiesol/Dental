@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import { appointmentsApi } from '@/api/endpoints/appointments';
 import type { AppointmentResponse, EstadoCita } from '@/api/types';
 import { useAuth } from '@/features/auth';
+import { useAvisosDeCitas } from '@/features/tiempo-real';
 import { Button } from '@/shared/components/Button';
 import { DatosCita } from '@/shared/components/DatosCita';
 import { ErrorMessage } from '@/shared/components/ErrorMessage';
@@ -25,6 +26,11 @@ export function DetalleAtencionPage() {
   const { user } = useAuth();
   const cargar = useCallback((signal: AbortSignal) => appointmentsApi.porId(id, signal), [id]);
   const { estado, recargar, actualizar } = useCarga(cargar);
+  // Si otra persona cambia esta cita, se muestra al instante lo que envía el backend.
+  useAvisosDeCitas((aviso) => {
+    if (aviso.tipo === 'reconexion') recargar();
+    else if (aviso.evento.cita.id === id) actualizar(() => aviso.evento.cita);
+  });
   const form = useForm({ texto: '' }, { texto: required('Escribe la observación de la atención') });
   const [enCurso, setEnCurso] = useState<Accion | null>(null);
   const [error, setError] = useState('');

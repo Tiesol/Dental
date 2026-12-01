@@ -2,6 +2,7 @@ import { useCallback, useRef, useState, type KeyboardEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { appointmentsApi } from '@/api/endpoints/appointments';
 import type { CuandoCitas } from '@/api/types';
+import { useAvisosDeCitas } from '@/features/tiempo-real';
 import { Button } from '@/shared/components/Button';
 import { ButtonLink } from '@/shared/components/ButtonLink';
 import { EmptyState } from '@/shared/components/EmptyState';
@@ -27,7 +28,9 @@ export function MisCitasPage() {
     (page: number, signal: AbortSignal) => appointmentsApi.mias(cuando, page, signal),
     [cuando],
   );
-  const { estado, irA } = usePaginado(cargar);
+  const { estado, irA, recargar } = usePaginado(cargar);
+  // Un cambio en cualquiera de sus citas (p. ej. el ADMIN la confirma) se ve sin recargar.
+  useAvisosDeCitas(recargar);
   const { state } = useLocation() as { state: { exito?: string } | null };
   const pestanias = useRef<Partial<Record<CuandoCitas, HTMLButtonElement | null>>>({});
 

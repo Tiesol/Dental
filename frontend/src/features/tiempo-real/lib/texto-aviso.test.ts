@@ -49,9 +49,9 @@ describe('textoDelAviso', () => {
     expect(textoDelAviso(aviso(cambio), rol)).toBe(texto);
   });
 
-  it('usa la etiqueta exacta del estado (p. ej. EN_ATENCION)', () => {
+  it('usa la misma etiqueta del estado que el resto de la interfaz', () => {
     const evento = { ...aviso('ESTADO'), cita: citaDePrueba({ estado: 'EN_ATENCION' }) };
 
-    expect(textoDelAviso(evento, 'PACIENTE')).toContain('ahora está EN_ATENCION.');
+    expect(textoDelAviso(evento, 'PACIENTE')).toContain('ahora está EN ATENCIÓN.');
   });
 });

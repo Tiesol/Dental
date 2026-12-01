@@ -3,6 +3,7 @@ import { appointmentsApi } from '@/api/endpoints/appointments';
 import { dentistsApi } from '@/api/endpoints/dentists';
 import type { AppointmentResponse, EstadoCita } from '@/api/types';
 import { useAuth } from '@/features/auth';
+import { useAvisosDeCitas } from '@/features/tiempo-real';
 import { Button } from '@/shared/components/Button';
 import { DateField } from '@/shared/components/DateField';
 import { EmptyState } from '@/shared/components/EmptyState';
@@ -55,6 +56,8 @@ export function AdminCitasPage() {
     [],
   );
   const { estado: citas, irA, recargar, actualizar } = usePaginado(cargarCitas);
+  // Cualquier cambio en una cita puede moverla de página o de filtro: se pide de nuevo la actual.
+  useAvisosDeCitas(recargar);
   const { estado: odontologos } = useCarga(cargarOdontologos);
 
   const opcionesOdontologo: SelectOption<string>[] = [

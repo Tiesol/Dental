@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { appointmentsApi } from '@/api/endpoints/appointments';
+import { useAvisosDeCitas } from '@/features/tiempo-real';
 import { ErrorMessage } from '@/shared/components/ErrorMessage';
 import { LoadingState } from '@/shared/components/LoadingState';
 import { PageHeader } from '@/shared/components/PageHeader';
@@ -20,8 +21,13 @@ export function AgendaPage() {
     (page: number, signal: AbortSignal) => appointmentsApi.agendaProximas(page, signal),
     [],
   );
-  const { estado: hoy } = useCarga(cargarHoy);
-  const { estado: proximas, irA } = usePaginado(cargarProximas);
+  const { estado: hoy, recargar: recargarHoy } = useCarga(cargarHoy);
+  const { estado: proximas, irA, recargar: recargarProximas } = usePaginado(cargarProximas);
+  // Reservas, cancelaciones y reprogramaciones de los pacientes aparecen sin recargar.
+  useAvisosDeCitas(() => {
+    recargarHoy();
+    recargarProximas();
+  });
 
   return (
     <div className="page">
