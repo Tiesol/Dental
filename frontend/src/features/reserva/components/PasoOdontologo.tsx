@@ -5,42 +5,42 @@ import { Button } from '@/shared/components/Button';
 import { EmptyState } from '@/shared/components/EmptyState';
 import { ErrorMessage } from '@/shared/components/ErrorMessage';
 import { LoadingState } from '@/shared/components/LoadingState';
-import { Paginacion } from '@/shared/components/Paginacion';
-import { usePaginado } from '@/shared/hooks/usePaginado';
+import { Pagination } from '@/shared/components/Pagination';
+import { usePagination } from '@/shared/hooks/usePagination';
 
-type Props = { serviceId: string; onElegir: (odontologo: DentistPublicResponse) => void };
+type Props = { serviceId: string; onChoose: (dentist: DentistPublicResponse) => void };
 
 // Solo odontólogos que aceptan citas y realizan el servicio: lo filtra el backend.
-export function PasoOdontologo({ serviceId, onElegir }: Props) {
-  const cargar = useCallback(
-    (page: number, signal: AbortSignal) => dentistsApi.listar({ page, serviceId }, signal),
+export function PasoOdontologo({ serviceId, onChoose }: Props) {
+  const load = useCallback(
+    (page: number, signal: AbortSignal) => dentistsApi.list({ page, serviceId }, signal),
     [serviceId],
   );
-  const { estado, irA } = usePaginado(cargar);
+  const { state, goTo } = usePagination(load);
 
   return (
     <section className="card" aria-labelledby="titulo-paso-odontologo">
       <h2 id="titulo-paso-odontologo">2. Elige un odontólogo</h2>
-      {estado.status === 'cargando' && <LoadingState />}
-      {estado.status === 'error' && <ErrorMessage>{estado.mensaje}</ErrorMessage>}
-      {estado.status === 'ok' && estado.pagina.total === 0 && (
+      {state.status === 'cargando' && <LoadingState />}
+      {state.status === 'error' && <ErrorMessage>{state.message}</ErrorMessage>}
+      {state.status === 'ok' && state.page.total === 0 && (
         <EmptyState
           title="No hay odontólogos para este servicio"
           description="Elige otro servicio."
         />
       )}
-      {estado.status === 'ok' && estado.pagina.items.length > 0 && (
-        <ul className="service-list" aria-busy={estado.actualizando}>
-          {estado.pagina.items.map((odontologo) => (
-            <li className="service" key={odontologo.id}>
+      {state.status === 'ok' && state.page.items.length > 0 && (
+        <ul className="service-list" aria-busy={state.refreshing}>
+          {state.page.items.map((dentist) => (
+            <li className="service" key={dentist.id}>
               <div className="service-text">
-                <strong>{odontologo.nombre}</strong>
-                <span className="muted">{odontologo.especialidad}</span>
+                <strong>{dentist.nombre}</strong>
+                <span className="muted">{dentist.especialidad}</span>
               </div>
               <Button
                 variant="secondary"
-                aria-label={`Elegir ${odontologo.nombre}`}
-                onClick={() => onElegir(odontologo)}
+                aria-label={`Elegir ${dentist.nombre}`}
+                onClick={() => onChoose(dentist)}
               >
                 Elegir
               </Button>
@@ -48,12 +48,12 @@ export function PasoOdontologo({ serviceId, onElegir }: Props) {
           ))}
         </ul>
       )}
-      {estado.status === 'ok' && (
-        <Paginacion
-          pagina={estado.pagina}
-          onCambiar={irA}
-          cargando={estado.actualizando}
-          etiqueta="Páginas de odontólogos"
+      {state.status === 'ok' && (
+        <Pagination
+          page={state.page}
+          onChange={goTo}
+          loading={state.refreshing}
+          label="Páginas de odontólogos"
         />
       )}
     </section>

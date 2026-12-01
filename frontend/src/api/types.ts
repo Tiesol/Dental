@@ -177,12 +177,13 @@ export type SlotResponse = { inicio: string; fin: string };
 
 // ---- Citas (/appointments) ----
 
-export type EstadoCita = 'PENDIENTE' | 'CONFIRMADA' | 'EN_ATENCION' | 'FINALIZADA' | 'CANCELADA';
+export type AppointmentStatus =
+  'PENDIENTE' | 'CONFIRMADA' | 'EN_ATENCION' | 'FINALIZADA' | 'CANCELADA';
 
 // ---- Odontograma ----
 
-export type Superficie = 'VESTIBULAR' | 'LINGUAL' | 'MESIAL' | 'DISTAL' | 'OCLUSAL';
-export type TipoDeHallazgo =
+export type Surface = 'VESTIBULAR' | 'LINGUAL' | 'MESIAL' | 'DISTAL' | 'OCLUSAL';
+export type FindingType =
   | 'CARIES'
   | 'OBTURACION'
   | 'SELLANTE'
@@ -194,15 +195,15 @@ export type TipoDeHallazgo =
   | 'EXTRACCION_INDICADA';
 
 // pieza en notación FDI (11-18, 21-28, 31-38, 41-48). superficie null: hallazgo de pieza completa.
-export type Hallazgo = { pieza: number; superficie: Superficie | null; tipo: TipoDeHallazgo };
+export type Finding = { pieza: number; superficie: Surface | null; tipo: FindingType };
 
-export type OdontogramaResponse = {
+export type OdontogramResponse = {
   id: string;
   appointmentId: string;
   // Inicio de la cita en que se registró.
   fecha: string;
   odontologo: { id: string; nombre: string };
-  hallazgos: Hallazgo[];
+  hallazgos: Finding[];
   actualizadoEn: string;
 };
 
@@ -210,7 +211,7 @@ export type AppointmentResponse = {
   id: string;
   horaInicio: string;
   horaFin: string;
-  estado: EstadoCita;
+  estado: AppointmentStatus;
   createdAt: string;
   servicio: { id: string; nombre: string; duracionMin: number };
   odontologo: { id: string; nombre: string; especialidad: string };
@@ -225,10 +226,10 @@ export type CreateAppointmentRequest = {
   horaInicio: string;
 };
 
-export type CuandoCitas = 'proximas' | 'historial';
+export type AppointmentWhen = 'proximas' | 'historial';
 
 export type AppointmentFiltersRequest = PageRequest & {
   fecha?: string;
-  estado?: EstadoCita;
+  estado?: AppointmentStatus;
   dentistId?: string;
 };

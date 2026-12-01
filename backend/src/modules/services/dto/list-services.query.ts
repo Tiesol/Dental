@@ -5,7 +5,7 @@ import { PageQuery } from '../../../common/pagination/page.query';
 
 // En la query string llegan los textos "true" y "false"; cualquier otro valor pasa tal cual y lo
 // rechaza @IsBoolean.
-const aBooleano = ({ value }: { value: unknown }) =>
+const toBoolean = ({ value }: { value: unknown }) =>
   value === 'true' ? true : value === 'false' ? false : value;
 
 export class ListServicesQuery extends PageQuery {
@@ -13,7 +13,7 @@ export class ListServicesQuery extends PageQuery {
     description: 'true: solo habilitados; false: solo deshabilitados (quien no es ADMIN no los ve)',
   })
   @IsOptional()
-  @Transform(aBooleano)
+  @Transform(toBoolean)
   @IsBoolean({ message: 'activo debe ser true o false' })
   activo?: boolean;
 }

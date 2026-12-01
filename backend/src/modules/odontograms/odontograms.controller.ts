@@ -18,8 +18,8 @@ export class OdontogramsController {
       'Historial de odontogramas del paciente hasta esta cita, del más reciente al más antiguo ' +
       '(paciente dueño, odontólogo asignado o ADMIN)',
   })
-  historial(@CurrentUser() user: CurrentUserData, @Param('id', ParseUUIDPipe) id: string) {
-    return this.odontogramsService.historial(id, user);
+  history(@CurrentUser() user: CurrentUserData, @Param('id', ParseUUIDPipe) id: string) {
+    return this.odontogramsService.history(id, user);
   }
 
   @Put('odontogram')
@@ -27,11 +27,11 @@ export class OdontogramsController {
   @ApiOperation({
     summary: 'Registra o reemplaza el odontograma de la cita (odontólogo asignado, en atención)',
   })
-  guardar(
+  save(
     @CurrentUser() user: CurrentUserData,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: SaveOdontogramDto,
   ) {
-    return this.odontogramsService.guardar(id, dto.hallazgos, user);
+    return this.odontogramsService.save(id, dto.hallazgos, user);
   }
 }

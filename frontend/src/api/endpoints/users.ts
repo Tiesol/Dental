@@ -1,5 +1,5 @@
 import { http } from '../http';
-import { conQuery } from '../paginas';
+import { withQuery } from '../pagination';
 import type {
   ChangePasswordRequest,
   CreateUserRequest,
@@ -12,16 +12,16 @@ import type {
 
 export const usersApi = {
   // Solo ADMIN
-  listar: (filtros: UserFiltersRequest = {}, signal?: AbortSignal) =>
-    http.get<Page<UserDetail>>(conQuery('/users', filtros), signal),
-  obtener: (id: string) => http.get<UserDetail>(`/users/${id}`),
-  crear: (body: CreateUserRequest) => http.post<UserDetail>('/users', body),
-  actualizar: (id: string, body: UpdateUserRequest) => http.patch<UserDetail>(`/users/${id}`, body),
-  cambiarEstado: (id: string, activo: boolean) =>
-    http.patch<UserDetail>(`/users/${id}/estado`, { activo }),
+  list: (filters: UserFiltersRequest = {}, signal?: AbortSignal) =>
+    http.get<Page<UserDetail>>(withQuery('/users', filters), signal),
+  get: (id: string) => http.get<UserDetail>(`/users/${id}`),
+  create: (body: CreateUserRequest) => http.post<UserDetail>('/users', body),
+  update: (id: string, body: UpdateUserRequest) => http.patch<UserDetail>(`/users/${id}`, body),
+  changeStatus: (id: string, active: boolean) =>
+    http.patch<UserDetail>(`/users/${id}/estado`, { activo: active }),
 
   // Cuenta propia (cualquier rol)
-  miPerfil: () => http.get<UserDetail>('/users/me'),
-  actualizarMiPerfil: (body: UpdateMyProfileRequest) => http.patch<UserDetail>('/users/me', body),
-  cambiarPassword: (body: ChangePasswordRequest) => http.patch<void>('/users/me/password', body),
+  myProfile: () => http.get<UserDetail>('/users/me'),
+  updateMyProfile: (body: UpdateMyProfileRequest) => http.patch<UserDetail>('/users/me', body),
+  changePassword: (body: ChangePasswordRequest) => http.patch<void>('/users/me/password', body),
 };

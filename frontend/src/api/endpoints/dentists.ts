@@ -1,5 +1,5 @@
 import { http } from '../http';
-import { LIMITE_MAXIMO, conQuery, todasLasPaginas } from '../paginas';
+import { MAX_LIMIT, fetchAllPages, withQuery } from '../pagination';
 import type {
   CreateDentistRequest,
   DentistAdminResponse,
@@ -11,25 +11,28 @@ import type {
 } from '../types';
 
 // El mismo endpoint devuelve una vista distinta según el rol del token.
-const listarAdmin = (filtros: PageRequest = {}, signal?: AbortSignal) =>
-  http.get<Page<DentistAdminResponse>>(conQuery('/dentists', filtros), signal);
+const listAdmin = (filters: PageRequest = {}, signal?: AbortSignal) =>
+  http.get<Page<DentistAdminResponse>>(withQuery('/dentists', filters), signal);
 
 export const dentistsApi = {
   // Una página de quienes aceptan citas, opcionalmente solo los que realizan un servicio.
-  listar: (filtros: DentistFiltersRequest = {}, signal?: AbortSignal) =>
-    http.get<Page<DentistPublicResponse>>(conQuery('/dentists', filtros), signal),
+  list: (filters: DentistFiltersRequest = {}, signal?: AbortSignal) =>
+    http.get<Page<DentistPublicResponse>>(withQuery('/dentists', filters), signal),
+  // Vista pública de uno; 404 si no existe o no acepta citas.
+  get: (id: string, signal?: AbortSignal) =>
+    http.get<DentistPublicResponse>(`/dentists/${id}`, signal),
 
   // Solo ADMIN
-  listarAdmin,
+  listAdmin,
   // Todos, para el filtro por odontólogo.
-  todosAdmin: (signal?: AbortSignal) =>
-    todasLasPaginas((page) => listarAdmin({ page, limit: LIMITE_MAXIMO }, signal)),
-  obtenerAdmin: (id: string) => http.get<DentistAdminResponse>(`/dentists/${id}`),
-  crear: (body: CreateDentistRequest) => http.post<DentistAdminResponse>('/dentists', body),
-  actualizar: (id: string, body: UpdateDentistRequest) =>
+  allAdmin: (signal?: AbortSignal) =>
+    fetchAllPages((page) => listAdmin({ page, limit: MAX_LIMIT }, signal)),
+  getAdmin: (id: string) => http.get<DentistAdminResponse>(`/dentists/${id}`),
+  create: (body: CreateDentistRequest) => http.post<DentistAdminResponse>('/dentists', body),
+  update: (id: string, body: UpdateDentistRequest) =>
     http.patch<DentistAdminResponse>(`/dentists/${id}`, body),
-  cambiarEstado: (id: string, activo: boolean) =>
-    http.patch<DentistAdminResponse>(`/dentists/${id}/estado`, { activo }),
-  asignarServicios: (id: string, serviceIds: string[]) =>
+  changeStatus: (id: string, active: boolean) =>
+    http.patch<DentistAdminResponse>(`/dentists/${id}/estado`, { activo: active }),
+  assignServices: (id: string, serviceIds: string[]) =>
     http.put<DentistAdminResponse>(`/dentists/${id}/services`, { serviceIds }),
 };

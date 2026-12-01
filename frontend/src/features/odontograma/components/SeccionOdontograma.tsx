@@ -1,54 +1,51 @@
 import { useCallback } from 'react';
-import { odontogramasApi } from '@/api/endpoints/odontograms';
-import type { AppointmentResponse, OdontogramaResponse, Role } from '@/api/types';
+import { odontogramsApi } from '@/api/endpoints/odontograms';
+import type { AppointmentResponse, OdontogramResponse, Role } from '@/api/types';
 import { ErrorMessage } from '@/shared/components/ErrorMessage';
-import { useCarga } from '@/shared/hooks/useCarga';
-import { accionesPermitidas } from '@/shared/lib/estados-cita';
+import { useLoader } from '@/shared/hooks/useLoader';
+import { allowedActions } from '@/shared/lib/appointment-status';
 import { EditorOdontograma } from './EditorOdontograma';
 import { HistorialOdontogramas } from './HistorialOdontogramas';
 
-type Props = { cita: AppointmentResponse; rol: Role };
+type Props = { appointment: AppointmentResponse; role: Role };
 
 // Odontograma en el detalle de una cita: el odontólogo asignado lo edita durante la atención y
 // todos los que ven la cita consultan el historial del paciente hasta esa cita.
-export function SeccionOdontograma({ cita, rol }: Props) {
-  const { id, estado: estadoCita } = cita;
+export function SeccionOdontograma({ appointment, role }: Props) {
+  const { id, estado: status } = appointment;
   // Se vuelve a pedir cuando cambia el estado de la cita (por ejemplo, al iniciar la atención).
-  const cargar = useCallback(
+  const load = useCallback(
     (signal: AbortSignal) => {
-      void estadoCita;
-      return odontogramasApi.historial(id, signal);
+      void status;
+      return odontogramsApi.history(id, signal);
     },
-    [id, estadoCita],
+    [id, status],
   );
-  const { estado, actualizar } = useCarga(cargar);
-  const editable = accionesPermitidas(estadoCita, rol).includes('registrar-odontograma');
+  const { state, update } = useLoader(load);
+  const editable = allowedActions(status, role).includes('registrar-odontograma');
 
   // Sin volver a pedir el historial: el editor sigue montado y conserva su mensaje.
-  const alGuardar = (guardado: OdontogramaResponse) =>
-    actualizar((historial) => [
-      guardado,
-      ...historial.filter((o) => o.appointmentId !== guardado.appointmentId),
-    ]);
+  const onSaved = (saved: OdontogramResponse) =>
+    update((history) => [saved, ...history.filter((o) => o.appointmentId !== saved.appointmentId)]);
 
-  if (estado.status !== 'ok') {
+  if (state.status !== 'ok') {
     return (
       <section
         className="card"
         aria-labelledby="titulo-odontograma"
-        aria-busy={estado.status === 'cargando'}
+        aria-busy={state.status === 'cargando'}
       >
         <h2 id="titulo-odontograma">Odontograma</h2>
-        {estado.status === 'cargando' ? (
+        {state.status === 'cargando' ? (
           <p className="muted">Cargando el odontograma…</p>
         ) : (
-          <ErrorMessage>No se pudo cargar el odontograma. {estado.mensaje}</ErrorMessage>
+          <ErrorMessage>No se pudo cargar el odontograma. {state.message}</ErrorMessage>
         )}
       </section>
     );
   }
 
-  const historial = estado.datos;
+  const history = state.data;
   return (
     <>
       {editable && (
@@ -56,15 +53,15 @@ export function SeccionOdontograma({ cita, rol }: Props) {
           <h2 id="titulo-odontograma">Odontograma de esta atención</h2>
           <EditorOdontograma
             key={id}
-            citaId={id}
-            inicial={historial[0]?.hallazgos ?? []}
-            onGuardado={alGuardar}
+            appointmentId={id}
+            initial={history[0]?.hallazgos ?? []}
+            onSaved={onSaved}
           />
         </section>
       )}
-      {(!editable || historial.length > 0) && (
+      {(!editable || history.length > 0) && (
         <section className="card" aria-label="Odontograma del paciente">
-          <HistorialOdontogramas historial={historial} citaId={id} />
+          <HistorialOdontogramas history={history} appointmentId={id} />
         </section>
       )}
     </>

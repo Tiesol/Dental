@@ -28,8 +28,8 @@ export function toPage<T>(items: T[], total: number, { page, limit }: PageReques
 
 // Para listas que ya están en memoria, como las citas de un paciente filtradas en el dominio.
 export function paginate<T>(items: T[], request: PageRequest): Page<T> {
-  const desde = offsetOf(request);
-  return toPage(items.slice(desde, desde + request.limit), items.length, request);
+  const from = offsetOf(request);
+  return toPage(items.slice(from, from + request.limit), items.length, request);
 }
 
 export function mapPage<T, U>(page: Page<T>, fn: (item: T) => U): Page<U> {

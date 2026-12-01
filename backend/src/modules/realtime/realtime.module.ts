@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
-import { PLAZO_DE_AUTENTICACION, PLAZO_DE_AUTENTICACION_MS } from './realtime.constants';
+import { AUTH_TIMEOUT, AUTH_TIMEOUT_MS } from './realtime.constants';
 import { RealtimeGateway } from './realtime.gateway';
 import { RealtimeService } from './realtime.service';
 
@@ -10,7 +10,7 @@ import { RealtimeService } from './realtime.service';
   providers: [
     RealtimeService,
     RealtimeGateway,
-    { provide: PLAZO_DE_AUTENTICACION, useValue: PLAZO_DE_AUTENTICACION_MS },
+    { provide: AUTH_TIMEOUT, useValue: AUTH_TIMEOUT_MS },
   ],
   exports: [RealtimeService],
 })

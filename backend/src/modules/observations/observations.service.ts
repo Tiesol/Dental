@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { CurrentUserData } from '../../common/types/current-user';
 import { AppointmentsService } from '../appointments/appointments.service';
 import { RealtimeService } from '../realtime/realtime.service';
-import { assertPuedeRegistrarObservacion } from './domain/observation-rules';
+import { assertCanRegisterObservation } from './domain/observation-rules';
 import { ObservationsRepository } from './observations.repository';
 
 // Observación de atención: la registra el odontólogo asignado durante la cita.
@@ -14,17 +14,17 @@ export class ObservationsService {
     private readonly realtime: RealtimeService,
   ) {}
 
-  async registrar(
+  async register(
     appointmentId: string,
-    texto: string,
+    text: string,
     user: CurrentUserData,
   ): Promise<{ texto: string; createdAt: Date }> {
-    const cita = await this.appointments.findOne(appointmentId, user);
-    assertPuedeRegistrarObservacion(cita);
-    const observacion = await this.observations.create(appointmentId, texto.trim());
+    const appointment = await this.appointments.findOne(appointmentId, user);
+    assertCanRegisterObservation(appointment);
+    const observation = await this.observations.create(appointmentId, text.trim());
     // Se relee la cita para avisar con la observación incluida, igual que la ve GET /:id.
-    const actualizada = await this.appointments.findOne(appointmentId, user);
-    this.realtime.publicarCita(actualizada, 'OBSERVACION', user.userId);
-    return observacion;
+    const updated = await this.appointments.findOne(appointmentId, user);
+    this.realtime.publishAppointment(updated, 'OBSERVACION', user.userId);
+    return observation;
   }
 }

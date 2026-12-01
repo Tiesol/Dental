@@ -55,7 +55,7 @@ frontend/
 │   │   └── endpoints/                 # funciones por recurso: auth.ts, users.ts, services.ts, dentists.ts, availability.ts, appointments.ts (hechos)
 │   ├── features/
 │   │   ├── auth/                      # login, registro, AuthProvider, useAuth, RequireRole (hecho)
-│   │   ├── cuenta/                    # mis datos, editar perfil, cambiar contraseña       (hecho)
+│   │   ├── cuenta/                    # datos personales y contraseña (/mi-cuenta)          (hecho)
 │   │   ├── admin-usuarios/            # listado, alta de personal, edición, habilitar (ADMIN) (hecho)
 │   │   ├── servicios/                 # catálogo para paciente + CRUD para admin          (hecho)
 │   │   ├── odontologos/               # listado para paciente + CRUD y servicios para admin (hecho)
@@ -64,13 +64,13 @@ frontend/
 │   │   ├── agenda/                    # agenda del odontólogo: hoy, próximas, cambio de estado, observación (hecho)
 │   │   ├── admin-citas/               # todas las citas, confirmar/cancelar (hecho)
 │   │   ├── odontograma/               # gráfico FDI, editor durante la atención e historial (hecho)
-│   │   └── tiempo-real/               # TiempoRealProvider, avisos y useAvisosDeCitas (hecho)
+│   │   └── tiempo-real/               # RealtimeProvider, avisos y useAppointmentNotices (hecho)
 │   ├── shared/
 │   │   ├── components/                # PageHeader, EmptyState, LoadingState, ErrorMessage, SuccessMessage, ActiveBadge, Avatar, Icon, ConfirmDialog, EstadoCitaBadge, DatosCita (hechos)
-│   │   ├── hooks/                     # useConfirm (<dialog> nativo) y useCarga (consultas con estado de carga) (hechos)
+│   │   ├── hooks/                     # useConfirm (<dialog> nativo) y useLoader (consultas con estado de carga) (hechos)
 │   │   ├── lib/
 │   │   │   ├── dates.ts               # formateo y conversión UTC <-> zona de la clínica (hecho)
-│   │   │   └── estados-cita.ts        # etiquetas, colores y acciones permitidas por estado y rol (hecho)
+│   │   │   └── appointment-status.ts        # etiquetas, colores y acciones permitidas por estado y rol (hecho)
 │   │   └── styles/                    # index.css global (hecho)
 │   └── test/                          # setup.ts, msw/ (handlers, server), factories.ts, utils.tsx (hecho)
 │       ├── setup.ts                   # jest-dom, limpieza, MSW
@@ -94,7 +94,7 @@ reserva/
 │   ├── PasoFechaHora.tsx              # calendario + lista de slots disponibles
 │   └── ResumenConfirmacion.tsx
 ├── hooks/
-│   ├── useSlotsDisponibles.ts         # consulta GET /dentists/:id/slots
+│   ├── useAvailableSlots.ts         # consulta GET /dentists/:id/slots
 │   └── useReservarCita.ts             # mutación POST /appointments + invalidación de slots y mis citas
 ├── reserva.types.ts
 └── index.ts                           # exporta solo lo público
@@ -104,18 +104,19 @@ reserva/
 
 ## 4. Rutas y control de acceso
 
-| Ruta                                                                                                                                                                                                                                                                            | Rol                                                                                                        | Contenido                                                               |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `/login`, `/registro`                                                                                                                                                                                                                                                           | público                                                                                                    | Autenticación. Registro solo crea PACIENTE.                             |
-| `/`                                                                                                                                                                                                                                                                             | autenticado                                                                                                | Redirige al inicio del rol.                                             |
-| `/servicios` (hecho)                                                                                                                                                                                                                                                            | PACIENTE                                                                                                   | Catálogo de servicios activos.                                          |
-| `/odontologos` (hecho)                                                                                                                                                                                                                                                          | PACIENTE                                                                                                   | Odontólogos que aceptan citas, con sus servicios y filtro por servicio. |
-| `/reservar` (hecho) PACIENTE                                                                                                                                                                                                                                                    | Asistente de reserva en pasos.                                                                             |
+| Ruta                                                                                                                                                                                                                                                                            | Rol                                                                                                        | Contenido                                                                                                                                                                                                             |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/login`, `/registro`                                                                                                                                                                                                                                                           | público                                                                                                    | Autenticación. Registro solo crea PACIENTE.                                                                                                                                                                           |
+| `/`                                                                                                                                                                                                                                                                             | autenticado                                                                                                | Redirige al inicio del rol.                                                                                                                                                                                           |
+| `/mi-cuenta`                                                                                                                                                                                                                                                                    | autenticado                                                                                                | Datos personales y contraseña. Se abre desde el nombre, al pie del menú.                                                                                                                                              |
+| `/servicios` (hecho)                                                                                                                                                                                                                                                            | PACIENTE                                                                                                   | Catálogo de servicios activos; cada fila tiene "Reservar", que abre `/reservar?servicio=<id>`.                                                                                                                        |
+| `/odontologos` (hecho)                                                                                                                                                                                                                                                          | PACIENTE                                                                                                   | Odontólogos que aceptan citas, con sus servicios y filtro por servicio; cada fila tiene "Reservar", que abre `/reservar?odontologo=<id>`.                                                                             |
+| `/reservar` (hecho)                                                                                                                                                                                                                                                             | PACIENTE                                                                                                   | Asistente de reserva en pasos. No está en el menú: se abre desde Mis citas o desde los catálogos. Con `?servicio=` llega con el servicio elegido; con `?odontologo=`, con el odontólogo elegido y solo sus servicios. |
 | `/mis-citas` (hecho) PACIENTE                                                                                                                                                                                                                                                   | Próximas e historial.                                                                                      |
 | `/mis-citas/:id` (hecho) PACIENTE (dueño)                                                                                                                                                                                                                                       | Detalle, reprogramar, cancelar. Si la API responde 403 se muestra "No tienes acceso a esta cita" (E2E 07). |
 | `/agenda` (hecho) ODONTOLOGO                                                                                                                                                                                                                                                    | Citas de hoy y próximas.                                                                                   |
 | `/agenda/:id` (hecho) ODONTOLOGO (asignado)                                                                                                                                                                                                                                     | Detalle, cambiar estado, registrar observación.                                                            |
-| `/admin/usuarios`, `/admin/usuarios/nuevo`, `/admin/usuarios/:id`, `/admin/servicios`, `/admin/servicios/nuevo`, `/admin/servicios/:id`, `/admin/odontologos`, `/admin/odontologos/nuevo`, `/admin/odontologos/:id`, `/admin/odontologos/:id/horarios`, `/admin/citas` (hechos) | ADMIN                                                                                                      | Gestión.                                                                |
+| `/admin/usuarios`, `/admin/usuarios/nuevo`, `/admin/usuarios/:id`, `/admin/servicios`, `/admin/servicios/nuevo`, `/admin/servicios/:id`, `/admin/odontologos`, `/admin/odontologos/nuevo`, `/admin/odontologos/:id`, `/admin/odontologos/:id/horarios`, `/admin/citas` (hechos) | ADMIN                                                                                                      | Gestión.                                                                                                                                                                                                              |
 
 `RequireRole` envuelve cada grupo de rutas: sin sesión redirige a `/login`; con rol incorrecto muestra página 403. Esto es UX; la seguridad real es del backend.
 
@@ -131,22 +132,22 @@ reserva/
 
 ## 6. Datos del servidor y sincronización
 
-- Las consultas usan hooks simples con estado `cargando | ok | error` (`shared/hooks/useCarga.ts`). Una capa de caché como TanStack Query sigue siendo una propuesta (ver "Decisiones" en el README raíz).
+- Las consultas usan hooks simples con estado `cargando | ok | error` (`shared/hooks/useLoader.ts`). Una capa de caché como TanStack Query sigue siendo una propuesta (ver "Decisiones" en el README raíz).
 - Claves de caché por recurso: `['services']`, `['dentists']`, `['slots', dentistId, serviceId, fecha]`, `['appointments','mine']`, `['appointment', id]`, `['agenda', fecha]`.
 - Tras reservar, cancelar o reprogramar se invalidan **siempre**: `slots` del odontólogo afectado, `appointments/mine`, `appointment/:id`. Es la implementación en el cliente de "actualizar disponibilidad después de reservar, cancelar o reprogramar".
 - La lista de slots no se filtra en el cliente: se muestra tal cual la devuelve el backend (que ya excluye pasado, bloques y solapamientos).
-- Listados por páginas: `usePaginado` pide una página a la vez con sus filtros y `Paginacion` muestra los controles; filtrar o buscar vuelve a la página 1. Paginan y filtran en el servidor, nunca en el cliente.
-- Tiempo real: `api/tiempo-real.ts` abre el WebSocket, se autentica con el JWT en el primer mensaje y reconecta con espera creciente (salvo un cierre `4001`). `TiempoRealProvider` (en `App.tsx`, solo con sesión) muestra los avisos de cambios hechos por otra persona, y las pantallas se suscriben con `useAvisosDeCitas`: los listados recargan su página y los detalles reemplazan la cita con la que llega en el aviso. Tras reconectar, recargan lo que pudieron perderse.
+- Listados por páginas: `usePagination` pide una página a la vez con sus filtros y `Pagination` muestra los controles; filtrar o buscar vuelve a la página 1. Paginan y filtran en el servidor, nunca en el cliente.
+- Tiempo real: `api/realtime.ts` abre el WebSocket, se autentica con el JWT en el primer mensaje y reconecta con espera creciente (salvo un cierre `4001`). `RealtimeProvider` (en `App.tsx`, solo con sesión) muestra los avisos de cambios hechos por otra persona, y las pantallas se suscriben con `useAppointmentNotices`: los listados recargan su página y los detalles reemplazan la cita con la que llega en el aviso. Tras reconectar, recargan lo que pudieron perderse.
 
 ---
 
 ## 7. Estados de la cita en la interfaz
 
-`shared/lib/estados-cita.ts` centraliza, por estado y rol, qué acciones se muestran:
+`shared/lib/appointment-status.ts` centraliza, por estado y rol, qué acciones se muestran:
 
 | Estado      | PACIENTE ve                            | ODONTOLOGO ve                                  | ADMIN ve            |
 | ----------- | -------------------------------------- | ---------------------------------------------- | ------------------- |
-| PENDIENTE   | Reprogramar, Cancelar                  | solo lectura                                   | Confirmar, Cancelar |
+| PENDIENTE   | Reprogramar, Cancelar                  | Confirmar                                      | Confirmar, Cancelar |
 | CONFIRMADA  | Reprogramar, Cancelar                  | Iniciar atención                               | Cancelar            |
 | EN_ATENCION | solo lectura                           | Registrar observación y odontograma, Finalizar | solo lectura        |
 | FINALIZADA  | solo lectura (detalle con observación) | solo lectura                                   | solo lectura        |
@@ -173,7 +174,7 @@ El componente `EstadoCitaBadge` muestra el estado con el texto exacto del PDF (P
 
 | Nivel       | Herramienta                                              | Qué cubre                                                                                                                                                                                                           | Dónde                          |
 | ----------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| Unitario    | Vitest                                                   | `shared/lib/dates.ts`, `estados-cita.ts` (acciones permitidas por estado y rol), validaciones de formularios, hooks puros.                                                                                          | junto al archivo, `*.test.ts`  |
+| Unitario    | Vitest                                                   | `shared/lib/dates.ts`, `appointment-status.ts` (acciones permitidas por estado y rol), validaciones de formularios, hooks puros.                                                                                    | junto al archivo, `*.test.ts`  |
 | Componentes | Vitest + RTL + MSW                                       | Páginas y componentes con la API simulada: el asistente de reserva muestra solo odontólogos que realizan el servicio, el detalle oculta "Cancelar" si está FINALIZADA, el mensaje 409 aparece y se refrescan slots. | junto al archivo, `*.test.tsx` |
 | E2E         | Playwright contra frontend + backend + PostgreSQL reales | Los 7 escenarios del PDF, interactuando con la interfaz real.                                                                                                                                                       | `e2e/`                         |
 

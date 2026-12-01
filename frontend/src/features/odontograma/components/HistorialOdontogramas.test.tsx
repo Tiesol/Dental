@@ -1,17 +1,17 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { odontogramaDePrueba } from '@/test/factories';
-import { elegirOpcion, renderWithProviders } from '@/test/utils';
+import { testOdontogram } from '@/test/factories';
+import { chooseOption, renderWithProviders } from '@/test/utils';
 import { HistorialOdontogramas } from './HistorialOdontogramas';
 
-const RECIENTE = odontogramaDePrueba({
+const RECIENTE = testOdontogram({
   id: 'o2',
   appointmentId: 'c2',
   fecha: '2026-10-05T13:00:00.000Z',
   hallazgos: [{ pieza: 16, superficie: 'OCLUSAL', tipo: 'OBTURACION' }],
 });
-const PASADO = odontogramaDePrueba({
+const PASADO = testOdontogram({
   id: 'o1',
   appointmentId: 'c1',
   fecha: '2026-05-11T13:00:00.000Z',
@@ -20,7 +20,7 @@ const PASADO = odontogramaDePrueba({
 
 describe('HistorialOdontogramas', () => {
   it('sin odontogramas lo indica', () => {
-    renderWithProviders(<HistorialOdontogramas historial={[]} citaId="c9" />);
+    renderWithProviders(<HistorialOdontogramas history={[]} appointmentId="c9" />);
 
     expect(
       screen.getByRole('heading', { name: 'Aún no hay odontogramas registrados' }),
@@ -29,10 +29,10 @@ describe('HistorialOdontogramas', () => {
 
   it('muestra el más reciente y permite ver uno anterior', async () => {
     const user = userEvent.setup();
-    renderWithProviders(<HistorialOdontogramas historial={[RECIENTE, PASADO]} citaId="c9" />);
+    renderWithProviders(<HistorialOdontogramas history={[RECIENTE, PASADO]} appointmentId="c9" />);
     expect(screen.getByRole('img', { name: 'Pieza 16: Obturación oclusal' })).toBeInTheDocument();
 
-    await elegirOpcion(
+    await chooseOption(
       user,
       screen.getByLabelText('Odontograma'),
       'lunes, 11 de mayo de 2026 · Dra. Laura Gómez',
@@ -43,7 +43,7 @@ describe('HistorialOdontogramas', () => {
 
   it('marca el odontograma de la cita abierta', async () => {
     const user = userEvent.setup();
-    renderWithProviders(<HistorialOdontogramas historial={[RECIENTE, PASADO]} citaId="c2" />);
+    renderWithProviders(<HistorialOdontogramas history={[RECIENTE, PASADO]} appointmentId="c2" />);
 
     await user.click(screen.getByLabelText('Odontograma'));
 
@@ -55,11 +55,11 @@ describe('HistorialOdontogramas', () => {
   });
 
   it('lista los hallazgos del odontograma elegido en texto', () => {
-    renderWithProviders(<HistorialOdontogramas historial={[RECIENTE]} citaId="c9" />);
+    renderWithProviders(<HistorialOdontogramas history={[RECIENTE]} appointmentId="c9" />);
 
-    const tabla = screen.getByRole('table', { name: 'Hallazgos' });
-    expect(tabla).toHaveTextContent('16');
-    expect(tabla).toHaveTextContent('Obturación');
-    expect(tabla).toHaveTextContent('Oclusal');
+    const table = screen.getByRole('table', { name: 'Hallazgos' });
+    expect(table).toHaveTextContent('16');
+    expect(table).toHaveTextContent('Obturación');
+    expect(table).toHaveTextContent('Oclusal');
   });
 });

@@ -1,31 +1,31 @@
-import { coincideConNombreAdmin, terminosDeBusqueda } from './user-search';
+import { matchesAdminName, searchTerms } from './user-search';
 
-describe('terminosDeBusqueda', () => {
-  it.each([undefined, '', '   '])('sin texto no filtra (%p)', (texto) => {
-    const terminos = terminosDeBusqueda(texto);
+describe('searchTerms', () => {
+  it.each([undefined, '', '   '])('sin texto no filtra (%p)', (text) => {
+    const terms = searchTerms(text);
 
-    expect(terminos).toEqual([]);
+    expect(terms).toEqual([]);
   });
 
   it('separa las palabras para encontrar a "Ana Pérez" aunque nombre y apellido estén aparte', () => {
-    const terminos = terminosDeBusqueda('  Ana   Pérez ');
+    const terms = searchTerms('  Ana   Pérez ');
 
-    expect(terminos).toEqual(['ana', 'pérez']);
+    expect(terms).toEqual(['ana', 'pérez']);
   });
 
   it('no repite una palabra escrita dos veces', () => {
-    const terminos = terminosDeBusqueda('ana ANA');
+    const terms = searchTerms('ana ANA');
 
-    expect(terminos).toEqual(['ana']);
+    expect(terms).toEqual(['ana']);
   });
 });
 
-describe('coincideConNombreAdmin', () => {
+describe('matchesAdminName', () => {
   it('encuentra al ADMIN por el nombre con el que se muestra, aunque no tenga perfil', () => {
-    expect(coincideConNombreAdmin('admin')).toBe(true);
+    expect(matchesAdminName('admin')).toBe(true);
   });
 
   it('una palabra que no es parte de "Administrador" no lo encuentra', () => {
-    expect(coincideConNombreAdmin('ana')).toBe(false);
+    expect(matchesAdminName('ana')).toBe(false);
   });
 });

@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { ActiveBadge } from '@/shared/components/ActiveBadge';
 import { Button } from '@/shared/components/Button';
 import { ButtonLink } from '@/shared/components/ButtonLink';
@@ -8,21 +7,21 @@ import { ErrorMessage } from '@/shared/components/ErrorMessage';
 import { Icon } from '@/shared/components/Icon';
 import { LoadingState } from '@/shared/components/LoadingState';
 import { PageHeader } from '@/shared/components/PageHeader';
-import { Paginacion } from '@/shared/components/Paginacion';
+import { Pagination } from '@/shared/components/Pagination';
 import { Select, type SelectOption } from '@/shared/components/Select';
 import { useConfirm } from '@/shared/hooks/useConfirm';
-import { formatearDuracion, formatearPrecio } from '@/shared/lib/formato';
-import { useServicios } from '../hooks/useServicios';
+import { formatDuration, formatPrice } from '@/shared/lib/format';
+import { useServices } from '../hooks/useServices';
 
-type Filtro = 'TODOS' | 'HABILITADOS' | 'DESHABILITADOS';
+type Filter = 'TODOS' | 'HABILITADOS' | 'DESHABILITADOS';
 
-const OPCIONES_FILTRO: SelectOption<Filtro>[] = [
+const FILTER_OPTIONS: SelectOption<Filter>[] = [
   { value: 'TODOS', label: 'Todos' },
   { value: 'HABILITADOS', label: 'Habilitados' },
   { value: 'DESHABILITADOS', label: 'Deshabilitados' },
 ];
 
-const ACTIVO_SEGUN_FILTRO: Record<Filtro, boolean | undefined> = {
+const ACTIVE_BY_FILTER: Record<Filter, boolean | undefined> = {
   TODOS: undefined,
   HABILITADOS: true,
   DESHABILITADOS: false,
@@ -31,32 +30,32 @@ const ACTIVO_SEGUN_FILTRO: Record<Filtro, boolean | undefined> = {
 // Gestión del catálogo (ADMIN): ve todos los servicios, con su estado. El filtro de estado y la
 // paginación los aplica el backend.
 export function AdminServiciosPage() {
-  const [filtro, setFiltro] = useState<Filtro>('TODOS');
-  const { estado, irA, cambiarEstado } = useServicios(ACTIVO_SEGUN_FILTRO[filtro]);
+  const [filter, setFilter] = useState<Filter>('TODOS');
+  const { state, goTo, changeStatus } = useServices(ACTIVE_BY_FILTER[filter]);
   const { confirm, dialog } = useConfirm();
-  const [procesando, setProcesando] = useState<string | null>(null);
-  const [errorAccion, setErrorAccion] = useState('');
+  const [processing, setProcessing] = useState<string | null>(null);
+  const [actionError, setActionError] = useState('');
 
-  const visibles = estado.status === 'ok' ? estado.pagina.items : [];
-  const sinResultados = estado.status === 'ok' && estado.pagina.total === 0;
-  const actualizando = estado.status === 'ok' && estado.actualizando;
+  const visible = state.status === 'ok' ? state.page.items : [];
+  const noResults = state.status === 'ok' && state.page.total === 0;
+  const refreshing = state.status === 'ok' && state.refreshing;
 
-  const alternarEstado = async (id: string, nombre: string, activo: boolean) => {
+  const toggleStatus = async (id: string, name: string, active: boolean) => {
     if (
-      activo &&
+      active &&
       !(await confirm({
-        title: `¿Deshabilitar "${nombre}"?`,
+        title: `¿Deshabilitar "${name}"?`,
         message: 'No se podrá reservar, pero las citas existentes se conservan.',
         confirmLabel: 'Deshabilitar',
       }))
     ) {
       return;
     }
-    setErrorAccion('');
-    setProcesando(id);
-    const error = await cambiarEstado(id, !activo);
-    setProcesando(null);
-    if (error) setErrorAccion(error);
+    setActionError('');
+    setProcessing(id);
+    const error = await changeStatus(id, !active);
+    setProcessing(null);
+    if (error) setActionError(error);
   };
 
   return (
@@ -77,30 +76,30 @@ export function AdminServiciosPage() {
           <Select
             variant="filter"
             label="Estado"
-            value={filtro}
-            options={OPCIONES_FILTRO}
-            onChange={setFiltro}
+            value={filter}
+            options={FILTER_OPTIONS}
+            onChange={setFilter}
           />
         </div>
 
-        {estado.status === 'cargando' && <LoadingState />}
-        {(estado.status === 'error' || errorAccion) && (
-          <ErrorMessage>{estado.status === 'error' ? estado.mensaje : errorAccion}</ErrorMessage>
+        {state.status === 'cargando' && <LoadingState />}
+        {(state.status === 'error' || actionError) && (
+          <ErrorMessage>{state.status === 'error' ? state.message : actionError}</ErrorMessage>
         )}
-        {sinResultados && filtro === 'TODOS' && (
+        {noResults && filter === 'TODOS' && (
           <EmptyState
             title="Todavía no hay servicios"
             description="Crea el primero con el botón Nuevo servicio."
           />
         )}
-        {sinResultados && filtro !== 'TODOS' && (
+        {noResults && filter !== 'TODOS' && (
           <EmptyState
             title="No hay servicios que coincidan"
             description="Prueba con otro estado."
           />
         )}
-        {visibles.length > 0 && (
-          <div className="table-scroll" aria-busy={actualizando}>
+        {visible.length > 0 && (
+          <div className="table-scroll" aria-busy={refreshing}>
             <table>
               <thead>
                 <tr>
@@ -114,25 +113,29 @@ export function AdminServiciosPage() {
                 </tr>
               </thead>
               <tbody>
-                {visibles.map((s) => (
+                {visible.map((s) => (
                   <tr key={s.id} data-testid={`servicio-${s.id}`}>
                     <td className="cell-primary">{s.nombre}</td>
-                    <td>{formatearDuracion(s.duracionMin)}</td>
-                    <td>{formatearPrecio(s.precioReferencial)}</td>
+                    <td>{formatDuration(s.duracionMin)}</td>
+                    <td>{formatPrice(s.precioReferencial)}</td>
                     <td>
                       <ActiveBadge active={s.activo} />
                     </td>
                     <td>
                       <div className="actions">
-                        <Link to={`/admin/servicios/${s.id}`}>Editar</Link>
-                        <Button
-                          variant={s.activo ? 'danger-outline' : 'secondary'}
-                          loading={procesando === s.id}
-                          onClick={() => void alternarEstado(s.id, s.nombre, s.activo)}
-                          data-testid="btn-cambiar-estado-servicio"
-                        >
-                          {s.activo ? 'Deshabilitar' : 'Habilitar'}
-                        </Button>
+                        <div className="acciones-apiladas">
+                          <ButtonLink variant="secondary" to={`/admin/servicios/${s.id}`}>
+                            Editar
+                          </ButtonLink>
+                          <Button
+                            variant={s.activo ? 'danger-outline' : 'secondary'}
+                            loading={processing === s.id}
+                            onClick={() => void toggleStatus(s.id, s.nombre, s.activo)}
+                            data-testid="btn-cambiar-estado-servicio"
+                          >
+                            {s.activo ? 'Deshabilitar' : 'Habilitar'}
+                          </Button>
+                        </div>
                       </div>
                     </td>
                   </tr>
@@ -141,8 +144,8 @@ export function AdminServiciosPage() {
             </table>
           </div>
         )}
-        {estado.status === 'ok' && (
-          <Paginacion pagina={estado.pagina} onCambiar={irA} cargando={actualizando} />
+        {state.status === 'ok' && (
+          <Pagination page={state.page} onChange={goTo} loading={refreshing} />
         )}
       </section>
       {dialog}

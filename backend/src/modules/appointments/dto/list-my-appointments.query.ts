@@ -1,11 +1,11 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsIn, IsOptional } from 'class-validator';
 import { PageQuery } from '../../../common/pagination/page.query';
-import type { CuandoCitas } from '../domain/appointment';
+import type { AppointmentWhen } from '../domain/appointment';
 
 export class ListMyAppointmentsQuery extends PageQuery {
   @ApiPropertyOptional({ enum: ['proximas', 'historial'] })
   @IsOptional()
   @IsIn(['proximas', 'historial'], { message: 'cuando debe ser proximas o historial' })
-  cuando?: CuandoCitas;
+  cuando?: AppointmentWhen;
 }

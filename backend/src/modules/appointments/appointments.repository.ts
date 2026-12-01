@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { HorarioNoDisponibleError } from '../../common/errors/domain-error';
+import { SlotUnavailableError } from '../../common/errors/domain-error';
 import { offsetOf, Page, PageRequest } from '../../common/pagination/page';
 import { lockDentist } from '../../prisma/dentist-lock';
 import { PrismaService, Tx } from '../../prisma/prisma.service';
@@ -11,7 +11,7 @@ import {
   AppointmentView,
   NewAppointment,
 } from './domain/appointment';
-import { Intervalo } from './domain/overlap';
+import { Interval } from './domain/overlap';
 
 const withRelations = {
   service: { select: { id: true, nombre: true, duracionMin: true } },
@@ -36,32 +36,36 @@ export class AppointmentsRepository {
     });
   }
 
-  async create(tx: Tx, datos: NewAppointment): Promise<AppointmentView> {
+  async create(tx: Tx, data: NewAppointment): Promise<AppointmentView> {
     try {
-      return toView(await tx.appointment.create({ data: datos, include: withRelations }));
+      return toView(await tx.appointment.create({ data, include: withRelations }));
     } catch (error) {
-      throw traducirSolapamiento(error);
+      throw translateOverlapError(error);
     }
   }
 
   // Actualiza la misma fila: si el horario nuevo choca, la cita conserva el anterior (PDF sección 8).
-  async updateHorario(
+  async updateTimes(
     tx: Tx,
     id: string,
-    horario: { horaInicio: Date; horaFin: Date },
+    times: { horaInicio: Date; horaFin: Date },
   ): Promise<AppointmentView> {
     try {
       return toView(
-        await tx.appointment.update({ where: { id }, data: horario, include: withRelations }),
+        await tx.appointment.update({ where: { id }, data: times, include: withRelations }),
       );
     } catch (error) {
-      throw traducirSolapamiento(error);
+      throw translateOverlapError(error);
     }
   }
 
-  async updateEstado(tx: Tx, id: string, estado: AppointmentStatus): Promise<AppointmentView> {
+  async updateStatus(tx: Tx, id: string, status: AppointmentStatus): Promise<AppointmentView> {
     return toView(
-      await tx.appointment.update({ where: { id }, data: { estado }, include: withRelations }),
+      await tx.appointment.update({
+        where: { id },
+        data: { estado: status },
+        include: withRelations,
+      }),
     );
   }
 
@@ -81,12 +85,12 @@ export class AppointmentsRepository {
     return rows.map(toView);
   }
 
-  async findAgenda(dentistId: string, rango: Intervalo): Promise<AppointmentView[]> {
+  async findAgenda(dentistId: string, range: Interval): Promise<AppointmentView[]> {
     const rows = await this.prisma.appointment.findMany({
       where: {
         dentistId,
         estado: { not: 'CANCELADA' },
-        horaInicio: { gte: rango.inicio, lt: rango.fin },
+        horaInicio: { gte: range.inicio, lt: range.fin },
       },
       include: withRelations,
       orderBy: { horaInicio: 'asc' },
@@ -94,23 +98,23 @@ export class AppointmentsRepository {
     return rows.map(toView);
   }
 
-  // Citas que empiezan desde `desde`, sin canceladas ni finalizadas, de la más cercana a la más
+  // Citas que empiezan desde `from`, sin canceladas ni finalizadas, de la más cercana a la más
   // lejana.
-  findUpcoming(dentistId: string, desde: Date, page: PageRequest): Promise<Page<AppointmentView>> {
+  findUpcoming(dentistId: string, from: Date, page: PageRequest): Promise<Page<AppointmentView>> {
     const where: Prisma.AppointmentWhereInput = {
       dentistId,
       estado: { notIn: ['CANCELADA', 'FINALIZADA'] },
-      horaInicio: { gte: desde },
+      horaInicio: { gte: from },
     };
     return this.readPage(where, [{ horaInicio: 'asc' }, { id: 'asc' }], page);
   }
 
   findAll(
-    { rango, estado, dentistId }: AppointmentFilters,
+    { range, estado, dentistId }: AppointmentFilters,
     page: PageRequest,
   ): Promise<Page<AppointmentView>> {
     const where: Prisma.AppointmentWhereInput = {
-      ...(rango ? { horaInicio: { gte: rango.inicio, lt: rango.fin } } : {}),
+      ...(range ? { horaInicio: { gte: range.inicio, lt: range.fin } } : {}),
       ...(estado ? { estado } : {}),
       ...(dentistId ? { dentistId } : {}),
     };
@@ -141,9 +145,9 @@ export class AppointmentsRepository {
 }
 
 // Última línea de defensa: si la validación falla, PostgreSQL rechaza el solapamiento.
-function traducirSolapamiento(error: unknown): unknown {
+function translateOverlapError(error: unknown): unknown {
   return error instanceof Error && error.message.includes('appointment_no_overlap')
-    ? new HorarioNoDisponibleError()
+    ? new SlotUnavailableError()
     : error;
 }
 

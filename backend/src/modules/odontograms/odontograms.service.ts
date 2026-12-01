@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { CurrentUserData } from '../../common/types/current-user';
 import { AppointmentsService } from '../appointments/appointments.service';
-import { HallazgoPedido, OdontogramView } from './domain/odontogram';
-import { assertOdontogramaEditable, validarHallazgos } from './domain/odontogram-rules';
+import { RequestedFinding, OdontogramView } from './domain/odontogram';
+import { assertOdontogramEditable, validateFindings } from './domain/odontogram-rules';
 import { OdontogramsRepository } from './odontograms.repository';
 
 // Odontograma de cada cita e historial del paciente. El acceso es el de la cita
@@ -16,18 +16,18 @@ export class OdontogramsService {
 
   // Del más reciente al más antiguo, hasta la cita consultada: muestra cómo estaba la boca en
   // esa atención y antes.
-  async historial(appointmentId: string, user: CurrentUserData): Promise<OdontogramView[]> {
-    const cita = await this.appointments.findOne(appointmentId, user);
-    return this.odontograms.findByPatientUntil(cita.paciente.id, cita.horaInicio);
+  async history(appointmentId: string, user: CurrentUserData): Promise<OdontogramView[]> {
+    const appointment = await this.appointments.findOne(appointmentId, user);
+    return this.odontograms.findByPatientUntil(appointment.paciente.id, appointment.horaInicio);
   }
 
-  async guardar(
+  async save(
     appointmentId: string,
-    hallazgos: HallazgoPedido[],
+    hallazgos: RequestedFinding[],
     user: CurrentUserData,
   ): Promise<OdontogramView> {
-    const cita = await this.appointments.findOne(appointmentId, user);
-    assertOdontogramaEditable(cita);
-    return this.odontograms.save(appointmentId, validarHallazgos(hallazgos));
+    const appointment = await this.appointments.findOne(appointmentId, user);
+    assertOdontogramEditable(appointment);
+    return this.odontograms.save(appointmentId, validateFindings(hallazgos));
   }
 }

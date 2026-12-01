@@ -2,71 +2,71 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
-import { paginaDe, servicioDePrueba } from '@/test/factories';
+import { testPage, testService } from '@/test/factories';
 import { API } from '@/test/msw/handlers';
 import { server } from '@/test/msw/server';
-import { elegirOpcion, renderWithProviders } from '@/test/utils';
+import { chooseOption, renderWithProviders } from '@/test/utils';
 import { AdminServiciosPage } from './AdminServiciosPage';
 
 // Simula el backend: filtra por ?activo= y devuelve la página pedida (10 por página).
-function apiDeServicios(servicios = [servicioDePrueba()]) {
-  const cambios: unknown[] = [];
-  const consultas = vi.fn();
+function mockServicesApi(services = [testService()]) {
+  const changes: unknown[] = [];
+  const requests = vi.fn();
   server.use(
     http.get(`${API}/services`, ({ request }) => {
       const params = Object.fromEntries(new URL(request.url).searchParams);
-      consultas(params);
-      const filtrados =
+      requests(params);
+      const matching =
         params.activo === undefined
-          ? servicios
-          : servicios.filter((s) => String(s.activo) === params.activo);
+          ? services
+          : services.filter((s) => String(s.activo) === params.activo);
       const page = Number(params.page ?? 1);
       return HttpResponse.json(
-        paginaDe(filtrados.slice((page - 1) * 10, page * 10), { page, total: filtrados.length }),
+        testPage(matching.slice((page - 1) * 10, page * 10), { page, total: matching.length }),
       );
     }),
     http.patch(`${API}/services/:id/estado`, async ({ request, params }) => {
       const body = (await request.json()) as { activo: boolean };
-      cambios.push(body);
-      const servicio = servicios.find((s) => s.id === params.id);
-      return HttpResponse.json({ ...servicio, activo: body.activo });
+      changes.push(body);
+      const service = services.find((s) => s.id === params.id);
+      return HttpResponse.json({ ...service, activo: body.activo });
     }),
   );
-  return { cambios, consultas };
+  return { changes, requests };
 }
 
 describe('AdminServiciosPage', () => {
   it('no deshabilita el servicio si se cancela la confirmación', async () => {
-    const { cambios } = apiDeServicios();
+    const { changes } = mockServicesApi();
     const user = userEvent.setup();
     renderWithProviders(<AdminServiciosPage />);
-    const fila = await screen.findByTestId('servicio-s1');
+    const row = await screen.findByTestId('servicio-s1');
 
-    await user.click(within(fila).getByRole('button', { name: 'Deshabilitar' }));
-    const dialogo = screen.getByRole('dialog', { name: '¿Deshabilitar "Limpieza dental"?' });
-    await user.click(within(dialogo).getByRole('button', { name: 'Cancelar' }));
+    await user.click(within(row).getByRole('button', { name: 'Deshabilitar' }));
+    const dialog = screen.getByRole('dialog', { name: '¿Deshabilitar "Limpieza dental"?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
 
-    expect(cambios).toEqual([]);
-    expect(within(fila).getByText('Habilitado')).toBeInTheDocument();
+    expect(changes).toEqual([]);
+    expect(within(row).getByText('Habilitado')).toBeInTheDocument();
   });
 
   it('deshabilita el servicio al confirmar', async () => {
-    const { cambios } = apiDeServicios();
+    const { changes } = mockServicesApi();
     const user = userEvent.setup();
     renderWithProviders(<AdminServiciosPage />);
-    const fila = await screen.findByTestId('servicio-s1');
+    const row = await screen.findByTestId('servicio-s1');
 
-    await user.click(within(fila).getByRole('button', { name: 'Deshabilitar' }));
+    await user.click(within(row).getByRole('button', { name: 'Deshabilitar' }));
     await user.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Deshabilitar' }),
     );
 
-    expect(await within(fila).findByText('Deshabilitado')).toBeInTheDocument();
-    expect(cambios).toEqual([{ activo: false }]);
+    expect(await within(row).findByText('Deshabilitado')).toBeInTheDocument();
+    expect(changes).toEqual([{ activo: false }]);
   });
 
   it('con el catálogo vacío invita a crear el primer servicio', async () => {
-    apiDeServicios([]);
+    mockServicesApi([]);
 
     renderWithProviders(<AdminServiciosPage />);
 
@@ -76,12 +76,12 @@ describe('AdminServiciosPage', () => {
   });
 
   it('muestra un estado vacío cuando nada coincide con el filtro', async () => {
-    apiDeServicios();
+    mockServicesApi();
     const user = userEvent.setup();
     renderWithProviders(<AdminServiciosPage />);
     await screen.findByTestId('servicio-s1');
 
-    await elegirOpcion(user, screen.getByLabelText('Estado'), 'Deshabilitados');
+    await chooseOption(user, screen.getByLabelText('Estado'), 'Deshabilitados');
 
     expect(
       await screen.findByRole('heading', { name: 'No hay servicios que coincidan' }),
@@ -89,25 +89,25 @@ describe('AdminServiciosPage', () => {
   });
 
   it('el filtro de estado lo aplica el servidor, desde la primera página', async () => {
-    const { consultas } = apiDeServicios([
-      servicioDePrueba({ id: 's1', nombre: 'Limpieza dental' }),
-      servicioDePrueba({ id: 's2', nombre: 'Ortodoncia', activo: false }),
+    const { requests } = mockServicesApi([
+      testService({ id: 's1', nombre: 'Limpieza dental' }),
+      testService({ id: 's2', nombre: 'Ortodoncia', activo: false }),
     ]);
     const user = userEvent.setup();
     renderWithProviders(<AdminServiciosPage />);
     await screen.findByTestId('servicio-s1');
 
-    await elegirOpcion(user, screen.getByLabelText('Estado'), 'Deshabilitados');
+    await chooseOption(user, screen.getByLabelText('Estado'), 'Deshabilitados');
 
     expect(await screen.findByTestId('servicio-s2')).toBeInTheDocument();
     expect(screen.queryByTestId('servicio-s1')).not.toBeInTheDocument();
-    expect(consultas).toHaveBeenLastCalledWith({ page: '1', activo: 'false' });
+    expect(requests).toHaveBeenLastCalledWith({ page: '1', activo: 'false' });
   });
 
   it('muestra el catálogo por páginas de 10', async () => {
-    apiDeServicios(
+    mockServicesApi(
       Array.from({ length: 12 }, (_, i) =>
-        servicioDePrueba({ id: `s${i + 1}`, nombre: `Servicio ${i + 1}` }),
+        testService({ id: `s${i + 1}`, nombre: `Servicio ${i + 1}` }),
       ),
     );
     const user = userEvent.setup();

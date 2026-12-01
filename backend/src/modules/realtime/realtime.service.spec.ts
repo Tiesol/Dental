@@ -1,11 +1,11 @@
 import { AppointmentView } from '../appointments/domain/appointment';
-import { SesionTiempoReal } from './domain/evento-cita';
+import { RealtimeSession } from './domain/appointment-event';
 import { RealtimeService } from './realtime.service';
 
-const ABIERTA = 1;
-const CERRADA = 3;
+const OPEN = 1;
+const CLOSED = 3;
 
-const CITA: AppointmentView = {
+const APPOINTMENT: AppointmentView = {
   id: 'c1',
   horaInicio: new Date('2026-11-10T13:00:00.000Z'),
   horaFin: new Date('2026-11-10T13:30:00.000Z'),
@@ -17,80 +17,86 @@ const CITA: AppointmentView = {
   observacion: null,
 };
 // Lo que recibe el navegador: las fechas viajan como texto ISO.
-const CITA_EN_JSON = JSON.parse(JSON.stringify(CITA)) as unknown;
+const APPOINTMENT_AS_JSON = JSON.parse(JSON.stringify(APPOINTMENT)) as unknown;
 
-const ADMIN: SesionTiempoReal = { userId: 'u-admin', role: 'ADMIN' };
-const DUENO: SesionTiempoReal = { userId: 'u-p1', role: 'PACIENTE', patientId: 'p1' };
-const OTRO: SesionTiempoReal = { userId: 'u-p2', role: 'PACIENTE', patientId: 'p2' };
+const ADMIN: RealtimeSession = { userId: 'u-admin', role: 'ADMIN' };
+const OWNER: RealtimeSession = { userId: 'u-p1', role: 'PACIENTE', patientId: 'p1' };
+const OTHER: RealtimeSession = { userId: 'u-p2', role: 'PACIENTE', patientId: 'p2' };
 
-function conexion(readyState = ABIERTA) {
+function connection(readyState = OPEN) {
   return { readyState, send: jest.fn<void, [string]>() };
 }
-const recibidos = (c: ReturnType<typeof conexion>) =>
-  c.send.mock.calls.map(([texto]) => JSON.parse(texto) as unknown);
+const received = (c: ReturnType<typeof connection>) =>
+  c.send.mock.calls.map(([text]) => JSON.parse(text) as unknown);
 
 describe('RealtimeService', () => {
   it('envía la cita solo a las conexiones que pueden verla, con propia según quién la cambió', () => {
     const service = new RealtimeService();
-    const admin = conexion();
-    const dueno = conexion();
-    const otro = conexion();
-    service.registrar(admin, ADMIN);
-    service.registrar(dueno, DUENO);
-    service.registrar(otro, OTRO);
+    const admin = connection();
+    const owner = connection();
+    const other = connection();
+    service.register(admin, ADMIN);
+    service.register(owner, OWNER);
+    service.register(other, OTHER);
 
-    service.publicarCita(CITA, 'ESTADO', 'u-admin');
+    service.publishAppointment(APPOINTMENT, 'ESTADO', 'u-admin');
 
-    expect(recibidos(admin)).toEqual([
-      { event: 'cita.actualizada', data: { cambio: 'ESTADO', propia: true, cita: CITA_EN_JSON } },
+    expect(received(admin)).toEqual([
+      {
+        event: 'cita.actualizada',
+        data: { cambio: 'ESTADO', propia: true, cita: APPOINTMENT_AS_JSON },
+      },
     ]);
-    expect(recibidos(dueno)).toEqual([
-      { event: 'cita.actualizada', data: { cambio: 'ESTADO', propia: false, cita: CITA_EN_JSON } },
+    expect(received(owner)).toEqual([
+      {
+        event: 'cita.actualizada',
+        data: { cambio: 'ESTADO', propia: false, cita: APPOINTMENT_AS_JSON },
+      },
     ]);
-    expect(otro.send).not.toHaveBeenCalled();
+    expect(other.send).not.toHaveBeenCalled();
   });
 
   it('la misma persona con dos pestañas abiertas recibe el aviso en ambas', () => {
     const service = new RealtimeService();
-    const pestana1 = conexion();
-    const pestana2 = conexion();
-    service.registrar(pestana1, DUENO);
-    service.registrar(pestana2, DUENO);
+    const tab1 = connection();
+    const tab2 = connection();
+    service.register(tab1, OWNER);
+    service.register(tab2, OWNER);
 
-    service.publicarCita(CITA, 'REPROGRAMACION', 'u-admin');
+    service.publishAppointment(APPOINTMENT, 'REPROGRAMACION', 'u-admin');
 
-    expect(pestana1.send).toHaveBeenCalledTimes(1);
-    expect(pestana2.send).toHaveBeenCalledTimes(1);
+    expect(tab1.send).toHaveBeenCalledTimes(1);
+    expect(tab2.send).toHaveBeenCalledTimes(1);
   });
 
   it('no escribe en una conexión que ya no está abierta', () => {
     const service = new RealtimeService();
-    const cerrada = conexion(CERRADA);
-    service.registrar(cerrada, ADMIN);
+    const closed = connection(CLOSED);
+    service.register(closed, ADMIN);
 
-    service.publicarCita(CITA, 'ESTADO', 'u-p1');
+    service.publishAppointment(APPOINTMENT, 'ESTADO', 'u-p1');
 
-    expect(cerrada.send).not.toHaveBeenCalled();
+    expect(closed.send).not.toHaveBeenCalled();
   });
 
   it('una conexión quitada deja de recibir avisos', () => {
     const service = new RealtimeService();
-    const admin = conexion();
-    service.registrar(admin, ADMIN);
+    const admin = connection();
+    service.register(admin, ADMIN);
 
-    service.quitar(admin);
-    service.publicarCita(CITA, 'ESTADO', 'u-p1');
+    service.remove(admin);
+    service.publishAppointment(APPOINTMENT, 'ESTADO', 'u-p1');
 
     expect(admin.send).not.toHaveBeenCalled();
   });
 
   it('una conexión sin autenticar (nunca registrada) no recibe nada', () => {
     const service = new RealtimeService();
-    const anonima = conexion();
-    service.registrar(conexion(), ADMIN);
+    const anonymous = connection();
+    service.register(connection(), ADMIN);
 
-    service.publicarCita(CITA, 'ESTADO', 'u-p1');
+    service.publishAppointment(APPOINTMENT, 'ESTADO', 'u-p1');
 
-    expect(anonima.send).not.toHaveBeenCalled();
+    expect(anonymous.send).not.toHaveBeenCalled();
   });
 });

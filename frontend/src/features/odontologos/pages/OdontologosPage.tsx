@@ -1,20 +1,21 @@
 import { useState } from 'react';
 import { Avatar } from '@/shared/components/Avatar';
+import { ButtonLink } from '@/shared/components/ButtonLink';
 import { EmptyState } from '@/shared/components/EmptyState';
 import { ErrorMessage } from '@/shared/components/ErrorMessage';
 import { LoadingState } from '@/shared/components/LoadingState';
 import { PageHeader } from '@/shared/components/PageHeader';
-import { Paginacion } from '@/shared/components/Paginacion';
+import { Pagination } from '@/shared/components/Pagination';
 import { Select } from '@/shared/components/Select';
-import { formatearDuracion } from '@/shared/lib/formato';
-import { useOdontologos } from '../hooks/useOdontologos';
-import { useServiciosParaElegir } from '../hooks/useServiciosParaElegir';
+import { formatDuration } from '@/shared/lib/format';
+import { useDentists } from '../hooks/useDentists';
+import { useSelectableServices } from '../hooks/useSelectableServices';
 
 // Vista del paciente: odontólogos que aceptan citas, por páginas y con filtro por servicio.
 export function OdontologosPage() {
   const [serviceId, setServiceId] = useState('');
-  const { estado, irA } = useOdontologos(serviceId || undefined);
-  const { servicios } = useServiciosParaElegir();
+  const { state, goTo } = useDentists(serviceId || undefined);
+  const { services } = useSelectableServices();
 
   return (
     <div className="page">
@@ -30,15 +31,15 @@ export function OdontologosPage() {
             value={serviceId}
             options={[
               { value: '', label: 'Todos los servicios' },
-              ...servicios.map((s) => ({ value: s.id, label: s.nombre })),
+              ...services.map((s) => ({ value: s.id, label: s.nombre })),
             ]}
             onChange={setServiceId}
           />
         </div>
 
-        {estado.status === 'cargando' && <LoadingState />}
-        {estado.status === 'error' && <ErrorMessage>{estado.mensaje}</ErrorMessage>}
-        {estado.status === 'ok' && estado.pagina.total === 0 && (
+        {state.status === 'cargando' && <LoadingState />}
+        {state.status === 'error' && <ErrorMessage>{state.message}</ErrorMessage>}
+        {state.status === 'ok' && state.page.total === 0 && (
           <EmptyState
             title={
               serviceId
@@ -47,10 +48,14 @@ export function OdontologosPage() {
             }
           />
         )}
-        {estado.status === 'ok' && estado.pagina.items.length > 0 && (
-          <ul className="service-list" aria-busy={estado.actualizando}>
-            {estado.pagina.items.map((d) => (
-              <li key={d.id} className="service" data-testid={`odontologo-${d.id}`}>
+        {state.status === 'ok' && state.page.items.length > 0 && (
+          <ul className="service-list" aria-busy={state.refreshing}>
+            {state.page.items.map((d) => (
+              <li
+                key={d.id}
+                className="service service-con-accion"
+                data-testid={`odontologo-${d.id}`}
+              >
                 <div className="cell-person">
                   <Avatar name={d.nombre} />
                   <div className="service-text">
@@ -62,19 +67,26 @@ export function OdontologosPage() {
                   <ul className="chips" aria-label={`Servicios de ${d.nombre}`}>
                     {d.servicios.map((s) => (
                       <li key={s.id}>
-                        {s.nombre} · {formatearDuracion(s.duracionMin)}
+                        {s.nombre} · {formatDuration(s.duracionMin)}
                       </li>
                     ))}
                   </ul>
                 ) : (
                   <p className="muted">Sin servicios asignados.</p>
                 )}
+                <ButtonLink
+                  variant="secondary"
+                  to={`/reservar?odontologo=${d.id}`}
+                  aria-label={`Reservar con ${d.nombre}`}
+                >
+                  Reservar
+                </ButtonLink>
               </li>
             ))}
           </ul>
         )}
-        {estado.status === 'ok' && (
-          <Paginacion pagina={estado.pagina} onCambiar={irA} cargando={estado.actualizando} />
+        {state.status === 'ok' && (
+          <Pagination page={state.page} onChange={goTo} loading={state.refreshing} />
         )}
       </section>
     </div>

@@ -1,45 +1,46 @@
 import { useCallback, useRef, useState, type KeyboardEvent } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import { appointmentsApi } from '@/api/endpoints/appointments';
-import type { CuandoCitas } from '@/api/types';
-import { useAvisosDeCitas } from '@/features/tiempo-real';
+import type { AppointmentWhen } from '@/api/types';
+import { useAppointmentNotices } from '@/features/tiempo-real';
 import { Button } from '@/shared/components/Button';
 import { ButtonLink } from '@/shared/components/ButtonLink';
 import { EmptyState } from '@/shared/components/EmptyState';
 import { ErrorMessage } from '@/shared/components/ErrorMessage';
 import { EstadoCitaBadge } from '@/shared/components/EstadoCitaBadge';
+import { Icon } from '@/shared/components/Icon';
 import { LoadingState } from '@/shared/components/LoadingState';
 import { PageHeader } from '@/shared/components/PageHeader';
-import { Paginacion } from '@/shared/components/Paginacion';
+import { Pagination } from '@/shared/components/Pagination';
 import { SuccessMessage } from '@/shared/components/SuccessMessage';
-import { usePaginado } from '@/shared/hooks/usePaginado';
-import { formatearFecha, formatearRangoHora } from '@/shared/lib/dates';
+import { usePagination } from '@/shared/hooks/usePagination';
+import { formatDate, formatTimeRange } from '@/shared/lib/dates';
 
-const PESTANIAS: { valor: CuandoCitas; etiqueta: string }[] = [
-  { valor: 'proximas', etiqueta: 'Próximas' },
-  { valor: 'historial', etiqueta: 'Historial' },
+const TABS: { valor: AppointmentWhen; label: string }[] = [
+  { valor: 'proximas', label: 'Próximas' },
+  { valor: 'historial', label: 'Historial' },
 ];
 
 // Próximas citas e historial del paciente autenticado, por páginas. La separación la hace el
 // backend; cada pestaña empieza en su primera página.
 export function MisCitasPage() {
-  const [cuando, setCuando] = useState<CuandoCitas>('proximas');
-  const cargar = useCallback(
-    (page: number, signal: AbortSignal) => appointmentsApi.mias(cuando, page, signal),
-    [cuando],
+  const [when, setWhen] = useState<AppointmentWhen>('proximas');
+  const load = useCallback(
+    (page: number, signal: AbortSignal) => appointmentsApi.mine(when, page, signal),
+    [when],
   );
-  const { estado, irA, recargar } = usePaginado(cargar);
+  const { state, goTo, reload } = usePagination(load);
   // Un cambio en cualquiera de sus citas (p. ej. el ADMIN la confirma) se ve sin recargar.
-  useAvisosDeCitas(recargar);
-  const { state } = useLocation() as { state: { exito?: string } | null };
-  const pestanias = useRef<Partial<Record<CuandoCitas, HTMLButtonElement | null>>>({});
+  useAppointmentNotices(reload);
+  const { state: locationState } = useLocation() as { state: { success?: string } | null };
+  const tabs = useRef<Partial<Record<AppointmentWhen, HTMLButtonElement | null>>>({});
 
   // Patrón de pestañas: las flechas cambian de pestaña y solo la activa está en el orden de Tab.
-  const alPulsarTecla = (e: KeyboardEvent) => {
+  const onKeyDown = (e: KeyboardEvent) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-    const otra = cuando === 'proximas' ? 'historial' : 'proximas';
-    setCuando(otra);
-    pestanias.current[otra]?.focus();
+    const other = when === 'proximas' ? 'historial' : 'proximas';
+    setWhen(other);
+    tabs.current[other]?.focus();
   };
 
   return (
@@ -54,25 +55,25 @@ export function MisCitasPage() {
         }
       />
 
-      {state?.exito && <SuccessMessage>{state.exito}</SuccessMessage>}
+      {locationState?.success && <SuccessMessage>{locationState.success}</SuccessMessage>}
 
       <div className="tabs" role="tablist" aria-label="Mis citas">
-        {PESTANIAS.map(({ valor, etiqueta }) => (
+        {TABS.map(({ valor: value, label }) => (
           <Button
-            key={valor}
+            key={value}
             variant="tab"
             role="tab"
-            id={`pestania-${valor}`}
-            ref={(boton) => {
-              pestanias.current[valor] = boton;
+            id={`pestania-${value}`}
+            ref={(button) => {
+              tabs.current[value] = button;
             }}
-            aria-selected={cuando === valor}
+            aria-selected={when === value}
             aria-controls="panel-mis-citas"
-            tabIndex={cuando === valor ? 0 : -1}
-            onKeyDown={alPulsarTecla}
-            onClick={() => setCuando(valor)}
+            tabIndex={when === value ? 0 : -1}
+            onKeyDown={onKeyDown}
+            onClick={() => setWhen(value)}
           >
-            {etiqueta}
+            {label}
           </Button>
         ))}
       </div>
@@ -81,21 +82,21 @@ export function MisCitasPage() {
         className="card card-flush"
         id="panel-mis-citas"
         role="tabpanel"
-        aria-labelledby={`pestania-${cuando}`}
+        aria-labelledby={`pestania-${when}`}
       >
-        {estado.status === 'cargando' && <LoadingState />}
-        {estado.status === 'error' && <ErrorMessage>{estado.mensaje}</ErrorMessage>}
-        {estado.status === 'ok' && estado.pagina.total === 0 && cuando === 'proximas' && (
+        {state.status === 'cargando' && <LoadingState />}
+        {state.status === 'error' && <ErrorMessage>{state.message}</ErrorMessage>}
+        {state.status === 'ok' && state.page.total === 0 && when === 'proximas' && (
           <EmptyState
             title="No tienes citas próximas"
             description="Reserva una cita para verla aquí."
           />
         )}
-        {estado.status === 'ok' && estado.pagina.total === 0 && cuando === 'historial' && (
+        {state.status === 'ok' && state.page.total === 0 && when === 'historial' && (
           <EmptyState title="Tu historial está vacío" />
         )}
-        {estado.status === 'ok' && estado.pagina.items.length > 0 && (
-          <div className="table-scroll" aria-busy={estado.actualizando}>
+        {state.status === 'ok' && state.page.items.length > 0 && (
+          <div className="table-scroll" aria-busy={state.refreshing}>
             <table>
               <thead>
                 <tr>
@@ -110,23 +111,27 @@ export function MisCitasPage() {
                 </tr>
               </thead>
               <tbody>
-                {estado.pagina.items.map((cita) => (
-                  <tr key={cita.id} data-testid={`cita-${cita.id}`}>
-                    <td className="cell-primary">{cita.servicio.nombre}</td>
-                    <td>{cita.odontologo.nombre}</td>
-                    <td>{formatearFecha(cita.horaInicio)}</td>
-                    <td>{formatearRangoHora(cita.horaInicio, cita.horaFin)}</td>
+                {state.page.items.map((appointment) => (
+                  <tr key={appointment.id} data-testid={`cita-${appointment.id}`}>
+                    <td className="cell-primary">{appointment.servicio.nombre}</td>
+                    <td>{appointment.odontologo.nombre}</td>
+                    <td>{formatDate(appointment.horaInicio)}</td>
+                    <td>{formatTimeRange(appointment.horaInicio, appointment.horaFin)}</td>
                     <td>
-                      <EstadoCitaBadge estado={cita.estado} />
+                      <EstadoCitaBadge status={appointment.estado} />
                     </td>
                     <td>
                       <div className="actions">
-                        <Link
-                          to={`/mis-citas/${cita.id}`}
-                          aria-label={`Ver detalle de ${cita.servicio.nombre}`}
+                        <ButtonLink
+                          variant="secondary"
+                          to={`/mis-citas/${appointment.id}`}
+                          aria-label={`Ver detalle de ${appointment.servicio.nombre}`}
                         >
-                          Ver detalle
-                        </Link>
+                          <span className="btn-label">
+                            Ver detalle
+                            <Icon name="chevron-right" />
+                          </span>
+                        </ButtonLink>
                       </div>
                     </td>
                   </tr>
@@ -135,8 +140,8 @@ export function MisCitasPage() {
             </table>
           </div>
         )}
-        {estado.status === 'ok' && (
-          <Paginacion pagina={estado.pagina} onCambiar={irA} cargando={estado.actualizando} />
+        {state.status === 'ok' && (
+          <Pagination page={state.page} onChange={goTo} loading={state.refreshing} />
         )}
       </section>
     </div>

@@ -5,7 +5,7 @@ import { Role } from '../../common/types/role';
 import { PrismaService } from '../../prisma/prisma.service';
 import { readPage } from '../../prisma/read-page';
 import { NewPatientUser, NewStaffUser, UserChanges, UserRecord } from './domain/user';
-import { TerminoDeBusqueda } from './domain/user-search';
+import { SearchTerm } from './domain/user-search';
 
 const withProfiles = { patient: true, dentist: true } satisfies Prisma.UserInclude;
 
@@ -27,21 +27,21 @@ export class UsersRepository {
   }
 
   // Cada término debe aparecer en el email, el nombre o el apellido del perfil, sin distinguir
-  // mayúsculas; si incluyeAdmin, también lo cumple el ADMIN (que no tiene perfil).
+  // mayúsculas; si includesAdmin, también lo cumple el ADMIN (que no tiene perfil).
   findAll(
-    filters: { role?: Role; busqueda: TerminoDeBusqueda[] },
+    filters: { role?: Role; search: SearchTerm[] },
     page: PageRequest,
   ): Promise<Page<UserRecord>> {
-    const contiene = (texto: string) => ({ contains: texto, mode: 'insensitive' as const });
+    const contains = (text: string) => ({ contains: text, mode: 'insensitive' as const });
     const where: Prisma.UserWhereInput = {
       ...(filters.role ? { role: filters.role } : {}),
-      AND: filters.busqueda.map(({ texto, incluyeAdmin }) => ({
+      AND: filters.search.map(({ text, includesAdmin }) => ({
         OR: [
-          { email: contiene(texto) },
-          { patient: { is: { nombre: contiene(texto) } } },
-          { patient: { is: { apellido: contiene(texto) } } },
-          { dentist: { is: { nombre: contiene(texto) } } },
-          ...(incluyeAdmin ? [{ role: 'ADMIN' as const }] : []),
+          { email: contains(text) },
+          { patient: { is: { nombre: contains(text) } } },
+          { patient: { is: { apellido: contains(text) } } },
+          { dentist: { is: { nombre: contains(text) } } },
+          ...(includesAdmin ? [{ role: 'ADMIN' as const }] : []),
         ],
       })),
     };
@@ -118,10 +118,10 @@ export class UsersRepository {
     return toRecord(row);
   }
 
-  async setActivo(id: string, activo: boolean): Promise<UserRecord> {
+  async setActive(id: string, active: boolean): Promise<UserRecord> {
     const row = await this.prisma.user.update({
       where: { id },
-      data: { activo },
+      data: { activo: active },
       include: withProfiles,
     });
     return toRecord(row);

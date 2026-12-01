@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
-import { Hallazgo, OdontogramView } from './domain/odontogram';
+import { Finding, OdontogramView } from './domain/odontogram';
 
-// Mismo orden que validarHallazgos: pieza, superficie (las de pieza completa primero) y tipo.
-const CON_DETALLE = {
+// Mismo orden que validateFindings: pieza, superficie (las de pieza completa primero) y tipo.
+const WITH_DETAILS = {
   findings: {
     orderBy: [{ pieza: 'asc' }, { superficie: { sort: 'asc', nulls: 'first' } }, { tipo: 'asc' }],
   },
@@ -13,16 +13,16 @@ const CON_DETALLE = {
   },
 } satisfies Prisma.OdontogramInclude;
 
-type Fila = Prisma.OdontogramGetPayload<{ include: typeof CON_DETALLE }>;
+type Row = Prisma.OdontogramGetPayload<{ include: typeof WITH_DETAILS }>;
 
-function toView(fila: Fila): OdontogramView {
+function toView(row: Row): OdontogramView {
   return {
-    id: fila.id,
-    appointmentId: fila.appointmentId,
-    fecha: fila.appointment.horaInicio,
-    odontologo: fila.appointment.dentist,
-    hallazgos: fila.findings.map(({ pieza, superficie, tipo }) => ({ pieza, superficie, tipo })),
-    actualizadoEn: fila.updatedAt,
+    id: row.id,
+    appointmentId: row.appointmentId,
+    fecha: row.appointment.horaInicio,
+    odontologo: row.appointment.dentist,
+    hallazgos: row.findings.map(({ pieza, superficie, tipo }) => ({ pieza, superficie, tipo })),
+    actualizadoEn: row.updatedAt,
   };
 }
 
@@ -30,18 +30,18 @@ function toView(fila: Fila): OdontogramView {
 export class OdontogramsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findByPatientUntil(patientId: string, hasta: Date): Promise<OdontogramView[]> {
-    const filas = await this.prisma.odontogram.findMany({
-      where: { appointment: { patientId, horaInicio: { lte: hasta } } },
-      include: CON_DETALLE,
+  async findByPatientUntil(patientId: string, until: Date): Promise<OdontogramView[]> {
+    const rows = await this.prisma.odontogram.findMany({
+      where: { appointment: { patientId, horaInicio: { lte: until } } },
+      include: WITH_DETAILS,
       orderBy: [{ appointment: { horaInicio: 'desc' } }, { id: 'asc' }],
     });
-    return filas.map(toView);
+    return rows.map(toView);
   }
 
   // Un odontograma por cita: guardar de nuevo reemplaza sus hallazgos en una transacción.
-  async save(appointmentId: string, hallazgos: Hallazgo[]): Promise<OdontogramView> {
-    const fila = await this.prisma.$transaction(async (tx) => {
+  async save(appointmentId: string, hallazgos: Finding[]): Promise<OdontogramView> {
+    const row = await this.prisma.$transaction(async (tx) => {
       const { id } = await tx.odontogram.upsert({
         where: { appointmentId },
         create: { appointmentId },
@@ -51,8 +51,8 @@ export class OdontogramsRepository {
       await tx.odontogramFinding.createMany({
         data: hallazgos.map((h) => ({ ...h, odontogramId: id })),
       });
-      return tx.odontogram.findUniqueOrThrow({ where: { id }, include: CON_DETALLE });
+      return tx.odontogram.findUniqueOrThrow({ where: { id }, include: WITH_DETAILS });
     });
-    return toView(fila);
+    return toView(row);
   }
 }

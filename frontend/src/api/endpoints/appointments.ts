@@ -1,37 +1,44 @@
 import { http } from '../http';
-import { conQuery } from '../paginas';
+import { withQuery } from '../pagination';
 import type {
   AppointmentFiltersRequest,
   AppointmentResponse,
   CreateAppointmentRequest,
-  CuandoCitas,
-  EstadoCita,
+  AppointmentWhen,
+  AppointmentStatus,
   Page,
 } from '../types';
 
 export const appointmentsApi = {
-  reservar: (body: CreateAppointmentRequest) =>
-    http.post<AppointmentResponse>('/appointments', body),
-  mias: (cuando: CuandoCitas, page: number, signal?: AbortSignal) =>
-    http.get<Page<AppointmentResponse>>(conQuery('/appointments/mine', { cuando, page }), signal),
-  porId: (id: string, signal?: AbortSignal) =>
+  book: (body: CreateAppointmentRequest) => http.post<AppointmentResponse>('/appointments', body),
+  mine: (when: AppointmentWhen, page: number, signal?: AbortSignal) =>
+    http.get<Page<AppointmentResponse>>(
+      withQuery('/appointments/mine', { cuando: when, page }),
+      signal,
+    ),
+  byId: (id: string, signal?: AbortSignal) =>
     http.get<AppointmentResponse>(`/appointments/${id}`, signal),
-  reprogramar: (id: string, horaInicio: string) =>
-    http.patch<AppointmentResponse>(`/appointments/${id}/reschedule`, { horaInicio }),
-  cancelar: (id: string) => http.patch<AppointmentResponse>(`/appointments/${id}/cancel`),
-  cambiarEstado: (id: string, estado: EstadoCita) =>
-    http.patch<AppointmentResponse>(`/appointments/${id}/status`, { estado }),
-  registrarObservacion: (id: string, texto: string) =>
-    http.post<{ texto: string; createdAt: string }>(`/appointments/${id}/observation`, { texto }),
+  reschedule: (id: string, startsAt: string) =>
+    http.patch<AppointmentResponse>(`/appointments/${id}/reschedule`, { horaInicio: startsAt }),
+  cancel: (id: string) => http.patch<AppointmentResponse>(`/appointments/${id}/cancel`),
+  changeStatus: (id: string, status: AppointmentStatus) =>
+    http.patch<AppointmentResponse>(`/appointments/${id}/status`, { estado: status }),
+  registerObservation: (id: string, text: string) =>
+    http.post<{ texto: string; createdAt: string }>(`/appointments/${id}/observation`, {
+      texto: text,
+    }),
 
   // Solo ADMIN
-  todas: (filtros: AppointmentFiltersRequest = {}, signal?: AbortSignal) =>
-    http.get<Page<AppointmentResponse>>(conQuery('/appointments', filtros), signal),
+  all: (filters: AppointmentFiltersRequest = {}, signal?: AbortSignal) =>
+    http.get<Page<AppointmentResponse>>(withQuery('/appointments', filters), signal),
 
   // Solo ODONTOLOGO
-  agenda: (fecha?: string, signal?: AbortSignal) =>
-    http.get<AppointmentResponse[]>(conQuery('/dentists/me/agenda', { fecha }), signal),
+  agenda: (date?: string, signal?: AbortSignal) =>
+    http.get<AppointmentResponse[]>(withQuery('/dentists/me/agenda', { fecha: date }), signal),
   // Citas de los próximos días (las de hoy están en agenda), por páginas.
-  agendaProximas: (page: number, signal?: AbortSignal) =>
-    http.get<Page<AppointmentResponse>>(conQuery('/dentists/me/agenda/upcoming', { page }), signal),
+  upcomingAgenda: (page: number, signal?: AbortSignal) =>
+    http.get<Page<AppointmentResponse>>(
+      withQuery('/dentists/me/agenda/upcoming', { page }),
+      signal,
+    ),
 };

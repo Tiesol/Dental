@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import type { Role } from '@/api/types';
 import { useAuth } from '@/features/auth';
 import { ActiveBadge } from '@/shared/components/ActiveBadge';
@@ -11,17 +10,17 @@ import { ErrorMessage } from '@/shared/components/ErrorMessage';
 import { Icon } from '@/shared/components/Icon';
 import { LoadingState } from '@/shared/components/LoadingState';
 import { PageHeader } from '@/shared/components/PageHeader';
-import { Paginacion } from '@/shared/components/Paginacion';
+import { Pagination } from '@/shared/components/Pagination';
 import { Select, type SelectOption } from '@/shared/components/Select';
 import { TextField } from '@/shared/components/TextField';
 import { useConfirm } from '@/shared/hooks/useConfirm';
 import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue';
 import { ROLE_LABEL } from '@/shared/lib/roles';
-import { useUsuarios } from '../hooks/useUsuarios';
+import { useUsers } from '../hooks/useUsers';
 
-type FiltroRol = Role | 'TODOS';
+type RoleFilter = Role | 'TODOS';
 
-const OPCIONES_ROL: SelectOption<FiltroRol>[] = [
+const ROLE_OPTIONS: SelectOption<RoleFilter>[] = [
   { value: 'TODOS', label: 'Todos' },
   { value: 'PACIENTE', label: ROLE_LABEL.PACIENTE },
   { value: 'ODONTOLOGO', label: ROLE_LABEL.ODONTOLOGO },
@@ -29,38 +28,38 @@ const OPCIONES_ROL: SelectOption<FiltroRol>[] = [
 ];
 
 export function UsuariosPage() {
-  const { user: yo } = useAuth();
-  const [filtroRol, setFiltroRol] = useState<FiltroRol>('TODOS');
-  const [busqueda, setBusqueda] = useState('');
-  const busquedaAplicada = useDebouncedValue(busqueda).trim();
+  const { user: me } = useAuth();
+  const [roleFilter, setRoleFilter] = useState<RoleFilter>('TODOS');
+  const [query, setQuery] = useState('');
+  const appliedQuery = useDebouncedValue(query).trim();
   // El rol y la búsqueda los aplica el backend: el total y las páginas cuentan solo lo que coincide.
-  const { estado, irA, cambiarEstado } = useUsuarios({
-    role: filtroRol === 'TODOS' ? undefined : filtroRol,
-    q: busquedaAplicada || undefined,
+  const { state, goTo, changeStatus } = useUsers({
+    role: roleFilter === 'TODOS' ? undefined : roleFilter,
+    q: appliedQuery || undefined,
   });
   const { confirm, dialog } = useConfirm();
-  const [procesando, setProcesando] = useState<string | null>(null);
-  const [errorAccion, setErrorAccion] = useState('');
+  const [processing, setProcessing] = useState<string | null>(null);
+  const [actionError, setActionError] = useState('');
 
-  const visibles = estado.status === 'ok' ? estado.pagina.items : [];
-  const actualizando = estado.status === 'ok' && estado.actualizando;
+  const visible = state.status === 'ok' ? state.page.items : [];
+  const refreshing = state.status === 'ok' && state.refreshing;
 
-  const alternarEstado = async (id: string, nombre: string, activo: boolean) => {
+  const toggleStatus = async (id: string, name: string, active: boolean) => {
     if (
-      activo &&
+      active &&
       !(await confirm({
-        title: `¿Deshabilitar a ${nombre}?`,
+        title: `¿Deshabilitar a ${name}?`,
         message: 'No podrá iniciar sesión hasta que vuelvas a habilitar su cuenta.',
         confirmLabel: 'Deshabilitar',
       }))
     ) {
       return;
     }
-    setErrorAccion('');
-    setProcesando(id);
-    const error = await cambiarEstado(id, !activo);
-    setProcesando(null);
-    if (error) setErrorAccion(error);
+    setActionError('');
+    setProcessing(id);
+    const error = await changeStatus(id, !active);
+    setProcessing(null);
+    if (error) setActionError(error);
   };
 
   return (
@@ -81,32 +80,32 @@ export function UsuariosPage() {
           <Select
             variant="filter"
             label="Rol"
-            value={filtroRol}
-            options={OPCIONES_ROL}
-            onChange={setFiltroRol}
+            value={roleFilter}
+            options={ROLE_OPTIONS}
+            onChange={setRoleFilter}
           />
           <TextField
             label="Buscar"
             type="search"
             placeholder="Nombre o email"
-            value={busqueda}
-            onChange={setBusqueda}
+            value={query}
+            onChange={setQuery}
             fieldClassName="field-filter filters-grow"
           />
         </div>
 
-        {estado.status === 'cargando' && <LoadingState />}
-        {(estado.status === 'error' || errorAccion) && (
-          <ErrorMessage>{estado.status === 'error' ? estado.mensaje : errorAccion}</ErrorMessage>
+        {state.status === 'cargando' && <LoadingState />}
+        {(state.status === 'error' || actionError) && (
+          <ErrorMessage>{state.status === 'error' ? state.message : actionError}</ErrorMessage>
         )}
-        {estado.status === 'ok' && visibles.length === 0 && (
+        {state.status === 'ok' && visible.length === 0 && (
           <EmptyState
             title="No hay usuarios que coincidan"
             description="Prueba con otro rol o con otra búsqueda."
           />
         )}
-        {visibles.length > 0 && (
-          <div className="table-scroll" aria-busy={actualizando}>
+        {visible.length > 0 && (
+          <div className="table-scroll" aria-busy={refreshing}>
             <table>
               <thead>
                 <tr>
@@ -119,8 +118,8 @@ export function UsuariosPage() {
                 </tr>
               </thead>
               <tbody>
-                {visibles.map((u) => {
-                  const esYo = u.id === yo?.id;
+                {visible.map((u) => {
+                  const isMe = u.id === me?.id;
                   return (
                     <tr key={u.id} data-testid={`usuario-${u.id}`}>
                       <td>
@@ -138,17 +137,21 @@ export function UsuariosPage() {
                       </td>
                       <td>
                         <div className="actions">
-                          <Link to={`/admin/usuarios/${u.id}`}>Editar</Link>
-                          <Button
-                            variant={u.activo ? 'danger-outline' : 'secondary'}
-                            loading={procesando === u.id}
-                            disabled={esYo}
-                            title={esYo ? 'No puedes deshabilitar tu propia cuenta' : undefined}
-                            onClick={() => void alternarEstado(u.id, u.nombre, u.activo)}
-                            data-testid="btn-cambiar-estado"
-                          >
-                            {u.activo ? 'Deshabilitar' : 'Habilitar'}
-                          </Button>
+                          <div className="acciones-apiladas">
+                            <ButtonLink variant="secondary" to={`/admin/usuarios/${u.id}`}>
+                              Editar
+                            </ButtonLink>
+                            <Button
+                              variant={u.activo ? 'danger-outline' : 'secondary'}
+                              loading={processing === u.id}
+                              disabled={isMe}
+                              title={isMe ? 'No puedes deshabilitar tu propia cuenta' : undefined}
+                              onClick={() => void toggleStatus(u.id, u.nombre, u.activo)}
+                              data-testid="btn-cambiar-estado"
+                            >
+                              {u.activo ? 'Deshabilitar' : 'Habilitar'}
+                            </Button>
+                          </div>
                         </div>
                       </td>
                     </tr>
@@ -158,8 +161,8 @@ export function UsuariosPage() {
             </table>
           </div>
         )}
-        {estado.status === 'ok' && (
-          <Paginacion pagina={estado.pagina} onCambiar={irA} cargando={actualizando} />
+        {state.status === 'ok' && (
+          <Pagination page={state.page} onChange={goTo} loading={refreshing} />
         )}
       </section>
       {dialog}

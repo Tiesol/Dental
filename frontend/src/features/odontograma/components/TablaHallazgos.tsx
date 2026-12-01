@@ -1,12 +1,12 @@
-import type { Hallazgo } from '@/api/types';
+import type { Finding } from '@/api/types';
 import { Button } from '@/shared/components/Button';
-import { describirHallazgo, etiquetaHallazgo, etiquetaSuperficie } from '../lib/fdi';
+import { describeFinding, findingLabel, surfaceLabel } from '../lib/fdi';
 
-type Props = { hallazgos: Hallazgo[]; onQuitar?: (hallazgo: Hallazgo) => void };
+type Props = { findings: Finding[]; onRemove?: (finding: Finding) => void };
 
 // Los mismos hallazgos del gráfico, en texto: se leen sin depender del color.
-export function TablaHallazgos({ hallazgos, onQuitar }: Props) {
-  if (hallazgos.length === 0) {
+export function TablaHallazgos({ findings, onRemove }: Props) {
+  if (findings.length === 0) {
     return <p className="muted">Sin hallazgos: todas las piezas están sanas.</p>;
   }
   return (
@@ -17,7 +17,7 @@ export function TablaHallazgos({ hallazgos, onQuitar }: Props) {
             <th scope="col">Pieza</th>
             <th scope="col">Hallazgo</th>
             <th scope="col">Superficie</th>
-            {onQuitar && (
+            {onRemove && (
               <th scope="col">
                 <span className="sr-only">Acciones</span>
               </th>
@@ -25,17 +25,17 @@ export function TablaHallazgos({ hallazgos, onQuitar }: Props) {
           </tr>
         </thead>
         <tbody>
-          {hallazgos.map((h) => (
-            <tr key={`${h.pieza}-${h.superficie}-${h.tipo}`}>
-              <td>{h.pieza}</td>
-              <td>{etiquetaHallazgo(h.tipo)}</td>
-              <td>{h.superficie ? etiquetaSuperficie(h.superficie) : 'Pieza completa'}</td>
-              {onQuitar && (
+          {findings.map((f) => (
+            <tr key={`${f.pieza}-${f.superficie}-${f.tipo}`}>
+              <td>{f.pieza}</td>
+              <td>{findingLabel(f.tipo)}</td>
+              <td>{f.superficie ? surfaceLabel(f.superficie) : 'Pieza completa'}</td>
+              {onRemove && (
                 <td>
                   <Button
                     variant="ghost"
-                    aria-label={`Quitar ${describirHallazgo(h)} de la pieza ${h.pieza}`}
-                    onClick={() => onQuitar(h)}
+                    aria-label={`Quitar ${describeFinding(f)} de la pieza ${f.pieza}`}
+                    onClick={() => onRemove(f)}
                   >
                     Quitar
                   </Button>

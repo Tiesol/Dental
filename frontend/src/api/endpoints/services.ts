@@ -1,5 +1,5 @@
 import { http } from '../http';
-import { LIMITE_MAXIMO, conQuery, todasLasPaginas } from '../paginas';
+import { MAX_LIMIT, fetchAllPages, withQuery } from '../pagination';
 import type {
   CreateServiceRequest,
   Page,
@@ -10,20 +10,19 @@ import type {
 
 // Una página del catálogo. ADMIN recibe todos (y puede filtrar por activo); el resto, solo los
 // habilitados.
-const listar = (filtros: ServiceFiltersRequest = {}, signal?: AbortSignal) =>
-  http.get<Page<ServiceResponse>>(conQuery('/services', filtros), signal);
+const list = (filters: ServiceFiltersRequest = {}, signal?: AbortSignal) =>
+  http.get<Page<ServiceResponse>>(withQuery('/services', filters), signal);
 
 export const servicesApi = {
-  listar,
+  list,
   // El catálogo completo, para selectores y casillas.
-  todos: (signal?: AbortSignal) =>
-    todasLasPaginas((page) => listar({ page, limit: LIMITE_MAXIMO }, signal)),
-  obtener: (id: string) => http.get<ServiceResponse>(`/services/${id}`),
+  all: (signal?: AbortSignal) => fetchAllPages((page) => list({ page, limit: MAX_LIMIT }, signal)),
+  get: (id: string) => http.get<ServiceResponse>(`/services/${id}`),
 
   // Solo ADMIN
-  crear: (body: CreateServiceRequest) => http.post<ServiceResponse>('/services', body),
-  actualizar: (id: string, body: UpdateServiceRequest) =>
+  create: (body: CreateServiceRequest) => http.post<ServiceResponse>('/services', body),
+  update: (id: string, body: UpdateServiceRequest) =>
     http.patch<ServiceResponse>(`/services/${id}`, body),
-  cambiarEstado: (id: string, activo: boolean) =>
-    http.patch<ServiceResponse>(`/services/${id}/estado`, { activo }),
+  changeStatus: (id: string, active: boolean) =>
+    http.patch<ServiceResponse>(`/services/${id}/estado`, { activo: active }),
 };
