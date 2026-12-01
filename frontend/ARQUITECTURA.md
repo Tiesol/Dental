@@ -62,7 +62,9 @@ frontend/
 │   │   ├── reserva/                   # asistente servicio -> odontólogo -> fecha/hora -> confirmar (hecho)
 │   │   ├── mis-citas/                 # próximas, historial, detalle, reprogramar, cancelar (hecho)
 │   │   ├── agenda/                    # agenda del odontólogo: hoy, próximas, cambio de estado, observación (hecho)
-│   │   └── admin-citas/               # todas las citas, confirmar/cancelar (hecho)
+│   │   ├── admin-citas/               # todas las citas, confirmar/cancelar (hecho)
+│   │   ├── odontograma/               # gráfico FDI, editor durante la atención e historial (hecho)
+│   │   └── tiempo-real/               # TiempoRealProvider, avisos y useAvisosDeCitas (hecho)
 │   ├── shared/
 │   │   ├── components/                # PageHeader, EmptyState, LoadingState, ErrorMessage, SuccessMessage, ActiveBadge, Avatar, Icon, ConfirmDialog, EstadoCitaBadge, DatosCita (hechos)
 │   │   ├── hooks/                     # useConfirm (<dialog> nativo) y useCarga (consultas con estado de carga) (hechos)
@@ -133,6 +135,8 @@ reserva/
 - Claves de caché por recurso: `['services']`, `['dentists']`, `['slots', dentistId, serviceId, fecha]`, `['appointments','mine']`, `['appointment', id]`, `['agenda', fecha]`.
 - Tras reservar, cancelar o reprogramar se invalidan **siempre**: `slots` del odontólogo afectado, `appointments/mine`, `appointment/:id`. Es la implementación en el cliente de "actualizar disponibilidad después de reservar, cancelar o reprogramar".
 - La lista de slots no se filtra en el cliente: se muestra tal cual la devuelve el backend (que ya excluye pasado, bloques y solapamientos).
+- Listados por páginas: `usePaginado` pide una página a la vez con sus filtros y `Paginacion` muestra los controles; filtrar o buscar vuelve a la página 1. Paginan y filtran en el servidor, nunca en el cliente.
+- Tiempo real: `api/tiempo-real.ts` abre el WebSocket, se autentica con el JWT en el primer mensaje y reconecta con espera creciente (salvo un cierre `4001`). `TiempoRealProvider` (en `App.tsx`, solo con sesión) muestra los avisos de cambios hechos por otra persona, y las pantallas se suscriben con `useAvisosDeCitas`: los listados recargan su página y los detalles reemplazan la cita con la que llega en el aviso. Tras reconectar, recargan lo que pudieron perderse.
 
 ---
 
@@ -140,13 +144,15 @@ reserva/
 
 `shared/lib/estados-cita.ts` centraliza, por estado y rol, qué acciones se muestran:
 
-| Estado      | PACIENTE ve                            | ODONTOLOGO ve                    | ADMIN ve            |
-| ----------- | -------------------------------------- | -------------------------------- | ------------------- |
-| PENDIENTE   | Reprogramar, Cancelar                  | solo lectura                     | Confirmar, Cancelar |
-| CONFIRMADA  | Reprogramar, Cancelar                  | Iniciar atención                 | Cancelar            |
-| EN_ATENCION | solo lectura                           | Registrar observación, Finalizar | solo lectura        |
-| FINALIZADA  | solo lectura (detalle con observación) | solo lectura                     | solo lectura        |
-| CANCELADA   | solo lectura                           | solo lectura                     | solo lectura        |
+| Estado      | PACIENTE ve                            | ODONTOLOGO ve                                  | ADMIN ve            |
+| ----------- | -------------------------------------- | ---------------------------------------------- | ------------------- |
+| PENDIENTE   | Reprogramar, Cancelar                  | solo lectura                                   | Confirmar, Cancelar |
+| CONFIRMADA  | Reprogramar, Cancelar                  | Iniciar atención                               | Cancelar            |
+| EN_ATENCION | solo lectura                           | Registrar observación y odontograma, Finalizar | solo lectura        |
+| FINALIZADA  | solo lectura (detalle con observación) | solo lectura                                   | solo lectura        |
+| CANCELADA   | solo lectura                           | solo lectura                                   | solo lectura        |
+
+En cualquier estado, quien ve la cita ve también el historial de odontogramas del paciente hasta esa cita (`features/odontograma`).
 
 El componente `EstadoCitaBadge` muestra el estado con el texto exacto del PDF (PENDIENTE, CONFIRMADA, EN ATENCIÓN, FINALIZADA, CANCELADA), porque los E2E lo verifican por texto.
 

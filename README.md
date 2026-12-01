@@ -83,8 +83,9 @@ Usuarios del seed:
 | ADMIN      | admin@clinica.com        | Admin12345      |
 | ODONTOLOGO | odontologo@clinica.com   | Odontologo12345 |
 | ODONTOLOGO | ortodoncista@clinica.com | Odontologo12345 |
+| PACIENTE   | mariana@mail.com         | Paciente12345   |
 
-Los pacientes se registran desde `/registro` o con `POST /api/v1/auth/register`.
+Mariana Quispe es la paciente de demostración: tiene tres citas con la Dra. Laura Gómez, cada una con su odontograma (hace seis meses, hace un mes y hoy, en atención), y una cita pendiente la próxima semana. Sus citas se recrean cada vez que se corre el seed, para que las fechas sigan siendo relativas al día actual. Los demás pacientes se registran desde `/registro` o con `POST /api/v1/auth/register`.
 
 > Si ya tenías la base de datos del avance anterior (esquema con `PATIENT/DENTIST`), la migración inicial fue reemplazada: ejecuta `npx prisma migrate reset` en `backend/` (y `npm run db:test:reset` para la de test) antes de `migrate dev`.
 
@@ -174,17 +175,31 @@ Prefijo `/api/v1`. Errores con formato uniforme `{ statusCode, error, message, d
 | DELETE | `/dentists/:id/blocks/:blockId`         | ADMIN                              | Borra un bloque                                        |
 | GET    | `/dentists/:id/slots?serviceId=&fecha=` | Autenticado                        | Horarios disponibles de un día                         |
 | POST   | `/appointments`                         | PACIENTE                           | Reserva una cita                                       |
-| GET    | `/appointments/mine?cuando=`            | PACIENTE                           | Mis citas: próximas o historial                        |
+| GET    | `/appointments/mine?cuando=`            | PACIENTE                           | Mis citas por páginas: próximas o historial            |
 | GET    | `/appointments`                         | ADMIN                              | Todas las citas, con filtros y paginación              |
 | GET    | `/appointments/:id`                     | Dueño, odontólogo asignado o ADMIN | Detalle (ajena: `403`)                                 |
 | PATCH  | `/appointments/:id/reschedule`          | Dueño o ADMIN                      | Reprograma; si falla, la cita no cambia                |
 | PATCH  | `/appointments/:id/cancel`              | Dueño o ADMIN                      | Cancela y libera el horario                            |
 | PATCH  | `/appointments/:id/status`              | ADMIN u ODONTOLOGO                 | Cambia el estado según la transición                   |
 | POST   | `/appointments/:id/observation`         | Odontólogo asignado                | Registra la observación                                |
+| GET    | `/appointments/:id/odontograms`         | Dueño, odontólogo asignado o ADMIN | Odontogramas del paciente hasta esa cita               |
+| PUT    | `/appointments/:id/odontogram`          | Odontólogo asignado                | Registra o reemplaza el odontograma (en atención)      |
 | GET    | `/dentists/me/agenda?fecha=`            | ODONTOLOGO                         | Mis citas de un día, hoy por defecto                   |
 | GET    | `/dentists/me/agenda/upcoming?limit=`   | ODONTOLOGO                         | Mis próximas citas                                     |
 
 `POST /auth/login` y `POST /auth/register` admiten 10 intentos por minuto e IP (`AUTH_THROTTLE_LIMIT`); al pasarse responden `429`.
+
+Los listados (`/users`, `/services`, `/dentists`, `/appointments`, `/appointments/mine` y la agenda del odontólogo) son paginados: aceptan `?page=1&limit=10` (`limit` hasta 100) junto con sus filtros y responden `{ items, total, page, limit, totalPages }`.
+
+Tiempo real: WebSocket en `ws://localhost:3000/api/v1/ws`. El primer mensaje es `{ "event": "autenticar", "data": { "token": "<JWT>" } }`; el servidor responde `autenticado` o cierra con el código `4001`. Después envía `{ "event": "cita.actualizada", "data": { cambio, propia, cita } }` cada vez que se reserva, reprograma, cambia de estado o recibe una observación una cita que esa sesión puede ver.
+
+## Pedido del docente: paginación, odontograma y tiempo real
+
+Tres agregados pedidos por el docente después del PDF:
+
+1. **Paginación** en todos los listados, hecha en el servidor (filtros y total incluidos) y con controles accesibles en cada pantalla.
+2. **Odontograma por cita.** El odontólogo lo registra durante la atención (`EN_ATENCION`) partiendo del último odontograma del paciente. En el detalle de cualquier cita se ve el historial del paciente hasta esa cita, del más reciente al más antiguo. Notación FDI (piezas permanentes 11 a 48) y cinco superficies. Caries, obturación y sellante van en una superficie (el sellante solo en la oclusal). Fractura, corona, endodoncia, implante, ausente y extracción indicada se marcan en la pieza completa. Una pieza ausente no admite otros hallazgos. Para probarlo, entra como `odontologo@clinica.com`, abre la cita de hoy de Mariana Quispe en la agenda y verás el odontograma actual, el de hace un mes y el de hace seis meses.
+3. **Actualización en tiempo real.** Si una cita cambia de estado (por ejemplo, el ADMIN la confirma), las pantallas de quien la ve se actualizan sin recargar y aparece un aviso. Para probarlo, abre la sesión de Mariana en una ventana y la del ADMIN en otra, y confirma desde el ADMIN su cita pendiente.
 
 ## Skills y agentes de Claude Code
 
@@ -237,3 +252,5 @@ No están en el PDF ni fueron confirmadas explícitamente; se eligió la opción
 23. **Horarios y bloques**: `PUT /dentists/:id/availability` admite hasta 100 tramos y, con la lista vacía, deja al odontólogo sin horarios. Los bloques vigentes se devuelven ordenados por inicio, y su `motivo` solo lo ve el ADMIN: es texto libre sobre la ausencia de un odontólogo y el registro de pacientes es público. Se permiten bloques que ya empezaron y bloques que se solapan entre sí. Cualquier cita que no esté `CANCELADA`, incluso `FINALIZADA`, impide bloquear su horario. El `motivo` admite hasta 200 caracteres y las fechas deben indicar su zona horaria (`Z` o `-04:00`). Crear un bloque y reemplazar horarios toman el mismo bloqueo del odontólogo que las reservas, para no cruzarse con una reserva en curso.
 24. **Citas (T3 a T6)**: `GET /appointments` va de la más reciente a la más antigua y filtra por el inicio de la cita. `limit` por encima de 100 responde `400`. Una transición que existe pero que el rol no puede hacer responde `403`; una que no existe, `409`. Las fechas con año fuera de 1000 a 2999 se rechazan. `upcoming` no incluye una cita que ya empezó aunque siga `EN_ATENCION`; sí aparece en la agenda del día.
 25. **Pantallas (F1 a F5)**: el listado de Mis citas se entregó con la reserva porque el E2E 01 termina verificando la cita ahí. Al reprogramar, la lista de horarios sale de `/slots`, que no excluye la propia cita: el backend acepta mover una cita a un horario que se cruza con el suyo, pero la pantalla no lo ofrece. Los datos del servidor usan hooks simples (`useCarga`), sin TanStack Query.
+26. **Tiempo real con WebSocket**: El audio del docente dice "webhook", pero un webhook avisa a otro servidor y no a una pantalla abierta, así que se usó WebSocket (`@nestjs/websockets` con el adaptador `ws`). Las conexiones viven en memoria: sirve con una sola instancia del backend. Un usuario deshabilitado sigue recibiendo avisos hasta que reconecta o vence su token. El token va en el primer mensaje y no en la URL, para que no quede en los registros.
+27. **Odontograma**: Se guarda uno por cita y volver a guardarlo reemplaza sus hallazgos. El historial se corta en la cita consultada para mostrar cómo estaba la boca en esa atención. Las reglas (pieza FDI y superficie según el tipo) también son restricciones de la base de datos. Solo se usa la dentición permanente.

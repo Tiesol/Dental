@@ -67,7 +67,9 @@ backend/
 │       ├── services/                # servicios dentales (catálogo)
 │       ├── availability/            # horarios de atención + bloques no disponibles + cálculo de slots
 │       ├── appointments/            # citas: reservar, reprogramar, cancelar, cambiar estado
-│       └── observations/            # observación de atención (registro al finalizar)
+│       ├── observations/            # observación de atención (registro al finalizar)
+│       ├── odontograms/             # odontograma de cada cita e historial del paciente
+│       └── realtime/                # WebSocket: avisa los cambios de citas a quien las ve
 └── test/
     ├── integration/                 # *.int-spec.ts: Supertest contra la app real + Postgres de test
     │   └── global-setup.ts          # aplica migraciones a la BD de test
@@ -119,19 +121,23 @@ erDiagram
     Dentist ||--o{ AvailabilityRule : "atiende en"
     Dentist ||--o{ UnavailableBlock : "no atiende en"
     Appointment ||--o| Observation : "registra"
+    Appointment ||--o| Odontogram : "registra"
+    Odontogram ||--o{ OdontogramFinding : "contiene"
 ```
 
-| Modelo             | Campos clave                                                                                   | Notas                                                                                                                   |
-| ------------------ | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `User`             | id, email (único), passwordHash, role (`PACIENTE` / `ODONTOLOGO` / `ADMIN`), activo, createdAt | Usuario base para login. `activo = false` impide iniciar sesión.                                                        |
-| `Patient`          | id, userId (1:1), nombre, apellido, telefono (opcional)                                        | Datos básicos que ve el odontólogo en su agenda.                                                                        |
-| `Dentist`          | id, userId (1:1), nombre, especialidad, activo                                                 | Deshabilitado = no acepta nuevas citas, conserva historial.                                                             |
-| `Service`          | id, nombre (único), descripcion, duracionMin (>0), precioReferencial (opcional), activo        | Deshabilitado = no disponible para nuevas reservas.                                                                     |
-| `DentistService`   | dentistId, serviceId                                                                           | Tabla puente: qué servicios realiza cada odontólogo.                                                                    |
-| `AvailabilityRule` | id, dentistId, diaSemana (0 = domingo … 6 = sábado), minutoInicio, minutoFin                   | Horario recurrente de atención en minutos desde las 00:00 de la zona de la clínica (09:00 = 540).                       |
-| `UnavailableBlock` | id, dentistId, inicio (timestamptz), fin (timestamptz), motivo (opcional)                      | Pausas/bloqueos puntuales.                                                                                              |
-| `Appointment`      | id, patientId, dentistId, serviceId, horaInicio, horaFin, estado, createdAt, updatedAt         | `horaFin` se calcula en el dominio, nunca la manda el cliente. La "fecha" del PDF es la parte de fecha de `horaInicio`. |
-| `Observation`      | id, appointmentId (1:1), texto, createdAt                                                      | Registrada por el odontólogo al finalizar.                                                                              |
+| Modelo              | Campos clave                                                                                   | Notas                                                                                                                   |
+| ------------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `User`              | id, email (único), passwordHash, role (`PACIENTE` / `ODONTOLOGO` / `ADMIN`), activo, createdAt | Usuario base para login. `activo = false` impide iniciar sesión.                                                        |
+| `Patient`           | id, userId (1:1), nombre, apellido, telefono (opcional)                                        | Datos básicos que ve el odontólogo en su agenda.                                                                        |
+| `Dentist`           | id, userId (1:1), nombre, especialidad, activo                                                 | Deshabilitado = no acepta nuevas citas, conserva historial.                                                             |
+| `Service`           | id, nombre (único), descripcion, duracionMin (>0), precioReferencial (opcional), activo        | Deshabilitado = no disponible para nuevas reservas.                                                                     |
+| `DentistService`    | dentistId, serviceId                                                                           | Tabla puente: qué servicios realiza cada odontólogo.                                                                    |
+| `AvailabilityRule`  | id, dentistId, diaSemana (0 = domingo … 6 = sábado), minutoInicio, minutoFin                   | Horario recurrente de atención en minutos desde las 00:00 de la zona de la clínica (09:00 = 540).                       |
+| `UnavailableBlock`  | id, dentistId, inicio (timestamptz), fin (timestamptz), motivo (opcional)                      | Pausas/bloqueos puntuales.                                                                                              |
+| `Appointment`       | id, patientId, dentistId, serviceId, horaInicio, horaFin, estado, createdAt, updatedAt         | `horaFin` se calcula en el dominio, nunca la manda el cliente. La "fecha" del PDF es la parte de fecha de `horaInicio`. |
+| `Observation`       | id, appointmentId (1:1), texto, createdAt                                                      | Registrada por el odontólogo al finalizar.                                                                              |
+| `Odontogram`        | id, appointmentId (1:1), createdAt, updatedAt                                                  | Pedido del docente: estado de la boca en esa cita. Guardarlo de nuevo reemplaza sus hallazgos.                          |
+| `OdontogramFinding` | id, odontogramId, pieza (FDI 11-48), superficie (opcional), tipo                               | Caries, obturación y sellante llevan superficie; los demás son de pieza completa.                                       |
 
 Decisiones de modelado:
 
@@ -140,7 +146,7 @@ Decisiones de modelado:
 - Intervalos semiabiertos `[horaInicio, horaFin)`: una cita que termina a las 10:00 y otra que empieza a las 10:00 **no** se solapan (regla "permitir citas consecutivas").
 - Una cita `CANCELADA` no bloquea horario. El constraint de exclusión y la consulta de solapamiento excluyen ese estado.
 - Horario partido: dos filas de `AvailabilityRule` (08:00-12:00 y 14:00-18:00), no un campo de pausa. Las pausas puntuales son `UnavailableBlock`.
-- Sin borrado en cascada: todas las claves foráneas son `RESTRICT`, para conservar el historial. Odontólogos y servicios se deshabilitan con `activo`, no se borran.
+- Sin borrado en cascada: todas las claves foráneas son `RESTRICT`, para conservar el historial. Odontólogos y servicios se deshabilitan con `activo`, no se borran. La única excepción son los hallazgos del odontograma (`CASCADE` hacia `Odontogram`): son parte de él y se reemplazan juntos.
 - Reprogramar actualiza la misma fila de `Appointment`. Como el constraint se evalúa en ese `UPDATE`, si el horario nuevo está ocupado la cita conserva el anterior (PDF sección 8).
 
 Restricciones en PostgreSQL (SQL manual en las migraciones, protegidas por `test/integration/esquema.int-spec.ts`):
@@ -153,6 +159,9 @@ Restricciones en PostgreSQL (SQL manual en las migraciones, protegidas por `test
 | `availability_dia_valido`, `availability_minutos_validos` | `diaSemana` de 0 a 6; minutos entre 0 y 1440, con `minutoInicio < minutoFin`. |
 | `availability_no_overlap`                                 | Dos tramos del mismo odontólogo y día no se solapan.                          |
 | `unavailable_block_rango_valido`                          | `inicio < fin`.                                                               |
+| `odontogram_pieza_fdi`                                    | La pieza existe en la notación FDI permanente (11-18, 21-28, 31-38, 41-48).   |
+| `odontogram_superficie_segun_tipo`                        | Superficie solo en caries, obturación y sellante, y el sellante en OCLUSAL.   |
+| `odontogram_hallazgo_de_pieza_unico`                      | Un hallazgo de pieza completa no se repite (índice único parcial).            |
 
 Se validan solo en la aplicación, a propósito: que el odontólogo realice el servicio (quitarle un servicio no debe invalidar sus citas históricas), que odontólogo y servicio estén habilitados al reservar (deshabilitarlos no debe afectar citas ya creadas), las transiciones de estado y que el rol de `User` coincida con su perfil.
 
@@ -243,7 +252,12 @@ Prefijo `/api/v1`. Respuestas JSON. Errores con formato uniforme `{ statusCode, 
 | Slots (hecho)       | `GET /dentists/:id/slots?serviceId=&fecha=`                                                                                                                                                                                                                     | autenticado                                                             |
 | Citas (hecho)       | `POST /appointments`, `GET /appointments/mine`, `GET /appointments/:id`, `PATCH /appointments/:id/reschedule`, `PATCH /appointments/:id/cancel`, `PATCH /appointments/:id/status`, `GET /appointments` (todas)                                                  | PACIENTE / propietario / ODONTOLOGO / ADMIN según tabla de transiciones |
 | Agenda (hecho)      | `GET /dentists/me/agenda?fecha=`, `GET /dentists/me/agenda/upcoming`                                                                                                                                                                                            | ODONTOLOGO                                                              |
+| Odontograma (hecho) | `GET /appointments/:id/odontograms` (historial del paciente hasta esa cita, para quien ve la cita), `PUT /appointments/:id/odontogram` (odontólogo asignado, cita `EN_ATENCION`)                                                                                |
 | Observación (hecho) | `POST /appointments/:id/observation`                                                                                                                                                                                                                            | ODONTOLOGO dueño                                                        |
+
+Los listados son paginados: `?page=1&limit=10` (`limit` hasta 100) más sus filtros, y responden `{ items, total, page, limit, totalPages }` (`src/common/pagination`).
+
+Tiempo real (`src/modules/realtime`): WebSocket en `/api/v1/ws` con el adaptador `ws`. Los guards globales no aplican a los gateways, así que el gateway autentica solo: el primer mensaje trae el JWT (`autenticar`) y sin él, con uno inválido o al vencer, cierra con `4001`. Después de reservar, reprogramar, cambiar el estado o registrar la observación, los services publican `cita.actualizada` solo a las sesiones que pueden ver esa cita (la misma regla que `GET /appointments/:id`). Las conexiones viven en memoria: sirve con una sola instancia.
 
 El detalle de lo que falta (cuerpos, respuestas, errores y tests de cada endpoint) está en `PLAN.md`.
 
