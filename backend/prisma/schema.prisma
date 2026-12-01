@@ -130,6 +130,7 @@ model Appointment {
   createdAt   DateTime          @default(now()) @db.Timestamptz(3)
   updatedAt   DateTime          @updatedAt @db.Timestamptz(3)
   observation Observation?
+  odontogram  Odontogram?
 
   @@index([dentistId, horaInicio])
   @@index([patientId, horaInicio])
@@ -142,4 +143,50 @@ model Observation {
   appointment   Appointment @relation(fields: [appointmentId], references: [id])
   texto         String
   createdAt     DateTime    @default(now()) @db.Timestamptz(3)
+}
+
+// Superficies de una pieza dental. LINGUAL incluye la cara palatina de las piezas superiores y
+// OCLUSAL la incisal de las anteriores.
+enum ToothSurface {
+  VESTIBULAR
+  LINGUAL
+  MESIAL
+  DISTAL
+  OCLUSAL
+}
+
+// CARIES, OBTURACION y SELLANTE se marcan en una superficie; el resto, en la pieza completa.
+enum DentalFinding {
+  CARIES
+  OBTURACION
+  SELLANTE
+  FRACTURA
+  CORONA
+  ENDODONCIA
+  IMPLANTE
+  AUSENTE
+  EXTRACCION_INDICADA
+}
+
+// Odontograma registrado en una cita: el estado de la boca del paciente en esa atención.
+// El historial del paciente es la lista de odontogramas de sus citas.
+model Odontogram {
+  id            String              @id @default(uuid())
+  appointmentId String              @unique
+  appointment   Appointment         @relation(fields: [appointmentId], references: [id])
+  createdAt     DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime            @updatedAt @db.Timestamptz(3)
+  findings      OdontogramFinding[]
+}
+
+// Un hallazgo: pieza en notación FDI (11-18, 21-28, 31-38, 41-48), superficie opcional y tipo.
+model OdontogramFinding {
+  id           String        @id @default(uuid())
+  odontogramId String
+  odontogram   Odontogram    @relation(fields: [odontogramId], references: [id], onDelete: Cascade)
+  pieza        Int
+  superficie   ToothSurface?
+  tipo         DentalFinding
+
+  @@unique([odontogramId, pieza, superficie, tipo])
 }

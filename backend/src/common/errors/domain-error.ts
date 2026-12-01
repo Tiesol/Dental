@@ -172,6 +172,21 @@ export class ObservacionYaRegistradaError extends DomainError {
   }
 }
 
+// ---- Odontograma ----
+
+// details: un texto por cada hallazgo rechazado, para mostrarlo junto al formulario.
+export class OdontogramaInvalidoError extends DomainError {
+  constructor(problemas: string[]) {
+    super(400, 'ODONTOGRAMA_INVALIDO', problemas.join(' '), { problemas });
+  }
+}
+
+export class OdontogramaFueraDeAtencionError extends DomainError {
+  constructor() {
+    super(409, 'ODONTOGRAMA_FUERA_DE_ATENCION', 'El odontograma se registra durante la atención');
+  }
+}
+
 // ---- Entorno de E2E ----
 
 export class BaseNoEsDeTestError extends DomainError {

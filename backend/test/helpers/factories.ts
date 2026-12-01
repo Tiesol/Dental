@@ -1,4 +1,4 @@
-import { AppointmentStatus, PrismaClient } from '@prisma/client';
+import { AppointmentStatus, DentalFinding, PrismaClient, ToothSurface } from '@prisma/client';
 import { hash } from 'bcryptjs';
 
 // Factories para tests de integración: crean filas reales con valores por defecto sensatos.
@@ -97,6 +97,27 @@ export async function crearCita(
       ...datos,
       patientId,
       serviceId: servicio.id,
+    },
+  });
+}
+
+export async function crearOdontograma(
+  prisma: PrismaClient,
+  datos: {
+    appointmentId: string;
+    hallazgos?: { pieza: number; superficie?: ToothSurface | null; tipo: DentalFinding }[];
+  },
+) {
+  return prisma.odontogram.create({
+    data: {
+      appointmentId: datos.appointmentId,
+      findings: {
+        create: (datos.hallazgos ?? []).map(({ pieza, superficie, tipo }) => ({
+          pieza,
+          superficie: superficie ?? null,
+          tipo,
+        })),
+      },
     },
   });
 }
