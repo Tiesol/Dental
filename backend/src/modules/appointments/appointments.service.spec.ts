@@ -8,6 +8,7 @@ import {
   ServicioDeshabilitadoError,
 } from '../../common/errors/domain-error';
 import { AvailabilityService } from '../availability/availability.service';
+import { RealtimeService } from '../realtime/realtime.service';
 import { AppointmentsRepository } from './appointments.repository';
 import { AppointmentsService } from './appointments.service';
 
@@ -16,6 +17,12 @@ describe('AppointmentsService', () => {
   const horaInicio = '2026-11-10T13:00:00.000Z';
   const dto = { dentistId: 'd1', serviceId: 's1', horaInicio };
   const tx = { soy: 'la transacción' };
+  const PACIENTE = {
+    userId: 'u1',
+    email: 'a@mail.com',
+    role: 'PACIENTE' as const,
+    patientId: 'p1',
+  };
 
   const repository = {
     withDentistLock: jest.fn(),
@@ -34,10 +41,12 @@ describe('AppointmentsService', () => {
     fechaClinica: jest.fn(),
     rangoDeFecha: jest.fn(),
   };
+  const realtime = { publicarCita: jest.fn() };
   const service = new AppointmentsService(
     repository as unknown as AppointmentsRepository,
     availability as unknown as AvailabilityService,
     { now: () => ahora },
+    realtime as unknown as RealtimeService,
   );
 
   beforeEach(() => {
@@ -55,7 +64,7 @@ describe('AppointmentsService', () => {
 
   describe('reservar', () => {
     it('crea la cita con la hora de fin según la duración del servicio', async () => {
-      const cita = await service.reservar(dto, 'p1');
+      const cita = await service.reservar(dto, PACIENTE);
 
       expect(cita).toEqual({ id: 'c1' });
       expect(repository.create).toHaveBeenCalledWith(tx, {
@@ -68,7 +77,7 @@ describe('AppointmentsService', () => {
     });
 
     it('valida dentro de la transacción con el odontólogo bloqueado', async () => {
-      await service.reservar(dto, 'p1');
+      await service.reservar(dto, PACIENTE);
 
       expect(repository.withDentistLock).toHaveBeenCalledWith('d1', expect.any(Function));
       expect(availability.assertReservable).toHaveBeenCalledWith('d1', 's1', tx);
@@ -86,7 +95,7 @@ describe('AppointmentsService', () => {
     ])('no crea la cita si %s', async (_caso, error) => {
       availability.assertReservable.mockRejectedValue(error);
 
-      await expect(service.reservar(dto, 'p1')).rejects.toThrow(error);
+      await expect(service.reservar(dto, PACIENTE)).rejects.toThrow(error);
 
       expect(repository.create).not.toHaveBeenCalled();
     });
@@ -94,15 +103,45 @@ describe('AppointmentsService', () => {
     it('no crea la cita si el horario no está entre los disponibles', async () => {
       availability.slotsDelDia.mockResolvedValue([]);
 
-      await expect(service.reservar(dto, 'p1')).rejects.toThrow(HorarioNoDisponibleError);
+      await expect(service.reservar(dto, PACIENTE)).rejects.toThrow(HorarioNoDisponibleError);
 
       expect(repository.create).not.toHaveBeenCalled();
+    });
+
+    it('avisa en tiempo real de la cita nueva, como cambio propio del paciente', async () => {
+      await service.reservar(dto, PACIENTE);
+
+      expect(realtime.publicarCita).toHaveBeenCalledWith({ id: 'c1' }, 'RESERVA', 'u1');
+    });
+
+    it('avisa solo cuando la transacción ya terminó', async () => {
+      let avisosDentroDeLaTransaccion = -1;
+      repository.withDentistLock.mockImplementation(
+        async (_id: string, fn: (t: unknown) => Promise<unknown>) => {
+          const resultado = await fn(tx);
+          avisosDentroDeLaTransaccion = realtime.publicarCita.mock.calls.length;
+          return resultado;
+        },
+      );
+
+      await service.reservar(dto, PACIENTE);
+
+      expect(avisosDentroDeLaTransaccion).toBe(0);
+      expect(realtime.publicarCita).toHaveBeenCalledTimes(1);
+    });
+
+    it('no avisa nada si la reserva se rechaza', async () => {
+      availability.slotsDelDia.mockResolvedValue([]);
+
+      await expect(service.reservar(dto, PACIENTE)).rejects.toThrow(HorarioNoDisponibleError);
+
+      expect(realtime.publicarCita).not.toHaveBeenCalled();
     });
 
     it('no crea la cita si el horario ya pasó', async () => {
       const pasado = { ...dto, horaInicio: '2026-11-03T13:00:00.000Z' };
 
-      await expect(service.reservar(pasado, 'p1')).rejects.toThrow(HorarioEnElPasadoError);
+      await expect(service.reservar(pasado, PACIENTE)).rejects.toThrow(HorarioEnElPasadoError);
 
       expect(repository.create).not.toHaveBeenCalled();
     });
@@ -146,6 +185,27 @@ describe('AppointmentsService', () => {
       );
 
       expect(repository.updateHorario).not.toHaveBeenCalled();
+      expect(realtime.publicarCita).not.toHaveBeenCalled();
+    });
+
+    it('avisa en tiempo real de la cita reprogramada', async () => {
+      const movida = { ...cita('CONFIRMADA'), horaInicio: new Date(horaInicio) };
+      repository.findById.mockResolvedValue(cita('CONFIRMADA'));
+      repository.updateHorario.mockResolvedValue(movida);
+
+      await service.reprogramar('c1', horaInicio, dueno);
+
+      expect(realtime.publicarCita).toHaveBeenCalledWith(movida, 'REPROGRAMACION', 'u1');
+    });
+
+    it('avisa en tiempo real de la cancelación como cambio de estado', async () => {
+      const cancelada = cita('CANCELADA');
+      repository.findById.mockResolvedValue(cita('PENDIENTE'));
+      repository.updateEstado.mockResolvedValue(cancelada);
+
+      await service.cancelar('c1', dueno);
+
+      expect(realtime.publicarCita).toHaveBeenCalledWith(cancelada, 'ESTADO', 'u1');
     });
 
     it.each(['EN_ATENCION', 'FINALIZADA', 'CANCELADA'])(
@@ -169,6 +229,7 @@ describe('AppointmentsService', () => {
         await expect(service.cancelar('c1', dueno)).rejects.toThrow(CitaNoModificableError);
 
         expect(repository.updateEstado).not.toHaveBeenCalled();
+        expect(realtime.publicarCita).not.toHaveBeenCalled();
       },
     );
 
@@ -198,6 +259,36 @@ describe('AppointmentsService', () => {
       await expect(service.cancelar('c1', otro)).rejects.toThrow(AccesoDenegadoACitaError);
 
       expect(repository.withDentistLock).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('cambiarEstado', () => {
+    const admin = { userId: 'u-admin', email: 'admin@clinica.com', role: 'ADMIN' as const };
+    const cita = (estado: string) => ({
+      id: 'c1',
+      estado,
+      paciente: { id: 'p1' },
+      odontologo: { id: 'd1' },
+      observacion: null,
+    });
+
+    it('avisa en tiempo real del estado nuevo, marcando quién lo cambió', async () => {
+      const confirmada = cita('CONFIRMADA');
+      repository.findById.mockResolvedValue(cita('PENDIENTE'));
+      repository.updateEstado.mockResolvedValue(confirmada);
+
+      await service.cambiarEstado('c1', 'CONFIRMADA', admin);
+
+      expect(repository.updateEstado).toHaveBeenCalledWith(tx, 'c1', 'CONFIRMADA');
+      expect(realtime.publicarCita).toHaveBeenCalledWith(confirmada, 'ESTADO', 'u-admin');
+    });
+
+    it('no avisa nada si la transición no está permitida', async () => {
+      repository.findById.mockResolvedValue(cita('FINALIZADA'));
+
+      await expect(service.cambiarEstado('c1', 'PENDIENTE', admin)).rejects.toThrow();
+
+      expect(realtime.publicarCita).not.toHaveBeenCalled();
     });
   });
 

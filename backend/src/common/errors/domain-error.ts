@@ -27,6 +27,13 @@ export class UsuarioNoDisponibleError extends DomainError {
   }
 }
 
+// Token ausente, mal firmado o vencido (el WebSocket lo verifica sin pasar por Passport).
+export class TokenInvalidoError extends DomainError {
+  constructor() {
+    super(401, 'TOKEN_INVALIDO', 'Token requerido o inválido');
+  }
+}
+
 export class EmailYaRegistradoError extends DomainError {
   constructor() {
     super(409, 'EMAIL_YA_REGISTRADO', 'El email ya está registrado');

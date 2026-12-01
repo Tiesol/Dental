@@ -6,6 +6,7 @@ import {
   UsuarioNoDisponibleError,
 } from '../../common/errors/domain-error';
 import { toPublicUser } from '../users/domain/public-user';
+import { CurrentUserData } from '../../common/types/current-user';
 import { PublicUser, UserRecord } from '../users/domain/user';
 import { UsersService } from '../users/users.service';
 import { normalizeEmail } from './domain/normalize-email';
@@ -15,6 +16,7 @@ import { JwtPayload } from './jwt-payload';
 import { PasswordHasher } from '../../common/security/password-hasher';
 
 export type LoginResult = { accessToken: string; user: PublicUser };
+export type SesionDeToken = { user: CurrentUserData; expira: Date };
 
 // Hash bcrypt (costo 10, igual al real) de un texto aleatorio que nadie conoce. Solo sirve para
 // gastar el mismo tiempo de bcrypt cuando el email no existe.
@@ -60,6 +62,10 @@ export class AuthService {
 
     const accessToken = await this.jwt.signAsync(buildPayload(user));
     return { accessToken, user: toPublicUser(user) };
+  }
+
+  sesionDelToken(_token: string): Promise<SesionDeToken> {
+    throw new Error('sin implementar');
   }
 
   async me(userId: string): Promise<PublicUser> {

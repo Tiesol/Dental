@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { CurrentUserData } from '../../common/types/current-user';
 import { AppointmentsService } from '../appointments/appointments.service';
+import { RealtimeService } from '../realtime/realtime.service';
 import { assertPuedeRegistrarObservacion } from './domain/observation-rules';
 import { ObservationsRepository } from './observations.repository';
 
@@ -10,6 +11,7 @@ export class ObservationsService {
   constructor(
     private readonly observations: ObservationsRepository,
     private readonly appointments: AppointmentsService,
+    private readonly realtime: RealtimeService,
   ) {}
 
   async registrar(

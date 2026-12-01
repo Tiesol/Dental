@@ -21,7 +21,7 @@ export class AppointmentsController {
   @Roles('PACIENTE')
   @ApiOperation({ summary: 'Reserva una cita (solo PACIENTE)' })
   create(@CurrentUser() user: CurrentUserData, @Body() dto: CreateAppointmentDto) {
-    return this.appointmentsService.reservar(dto, user.patientId!);
+    return this.appointmentsService.reservar(dto, user);
   }
 
   // Declarada antes que :id para que "mine" no se interprete como un id.

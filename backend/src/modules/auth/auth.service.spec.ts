@@ -4,6 +4,7 @@ import { compare, hash } from 'bcryptjs';
 import {
   CredencialesInvalidasError,
   EmailYaRegistradoError,
+  TokenInvalidoError,
   UsuarioNoDisponibleError,
 } from '../../common/errors/domain-error';
 import { NewPatientUser, UserRecord } from '../users/domain/user';
@@ -18,7 +19,10 @@ describe('AuthService', () => {
     findById: jest.fn<Promise<UserRecord | null>, [string]>(),
     createPatient: jest.fn<Promise<UserRecord>, [NewPatientUser]>(),
   };
-  const jwt = { signAsync: jest.fn<Promise<string>, [object]>() };
+  const jwt = {
+    signAsync: jest.fn<Promise<string>, [object]>(),
+    verifyAsync: jest.fn<Promise<object>, [string]>(),
+  };
 
   const registro = {
     email: 'ana@mail.com',
@@ -177,6 +181,46 @@ describe('AuthService', () => {
 
       users.findById.mockResolvedValueOnce(usuarioGuardado({ activo: false }));
       await expect(service.me('u1')).rejects.toBeInstanceOf(UsuarioNoDisponibleError);
+    });
+  });
+
+  // La usa el WebSocket, que recibe el token en un mensaje y no pasa por Passport.
+  describe('sesionDelToken', () => {
+    const payload = { sub: 'u1', email: 'ana@mail.com', role: 'PACIENTE', exp: 1_800_000_000 };
+
+    it('devuelve los datos actuales del usuario y cuándo vence el token', async () => {
+      jwt.verifyAsync.mockResolvedValue(payload);
+      users.findById.mockResolvedValue(usuarioGuardado());
+
+      const sesion = await service.sesionDelToken('el-token');
+
+      expect(sesion).toEqual({
+        user: { userId: 'u1', email: 'ana@mail.com', role: 'PACIENTE', patientId: 'p1' },
+        expira: new Date(1_800_000_000_000),
+      });
+      expect(jwt.verifyAsync).toHaveBeenCalledWith('el-token');
+    });
+
+    it('rechaza un token mal firmado o vencido sin consultar la BD', async () => {
+      jwt.verifyAsync.mockRejectedValue(new Error('jwt expired'));
+
+      await expect(service.sesionDelToken('vencido')).rejects.toBeInstanceOf(TokenInvalidoError);
+
+      expect(users.findById).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['no existe', null],
+      ['fue deshabilitado', 'deshabilitado'],
+    ])('rechaza el token si el usuario %s', async (_caso, usuario) => {
+      jwt.verifyAsync.mockResolvedValue(payload);
+      users.findById.mockResolvedValue(
+        usuario === null ? null : usuarioGuardado({ activo: false }),
+      );
+
+      await expect(service.sesionDelToken('el-token')).rejects.toBeInstanceOf(
+        UsuarioNoDisponibleError,
+      );
     });
   });
 });

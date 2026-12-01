@@ -6,6 +6,7 @@ import { Clock } from '../../common/time/clock';
 import { CurrentUserData } from '../../common/types/current-user';
 import type { Tx } from '../../prisma/prisma.service';
 import { AvailabilityService } from '../availability/availability.service';
+import { RealtimeService } from '../realtime/realtime.service';
 import { AppointmentsRepository } from './appointments.repository';
 import { AppointmentStatus, AppointmentView, CuandoCitas } from './domain/appointment';
 import {
@@ -26,11 +27,13 @@ export class AppointmentsService {
     private readonly appointments: AppointmentsRepository,
     private readonly availability: AvailabilityService,
     private readonly clock: Clock,
+    private readonly realtime: RealtimeService,
   ) {}
 
   // Todo dentro de la transacción con el odontólogo bloqueado: se vuelve a validar justo antes de
   // insertar, para resistir dos solicitudes casi simultáneas (PDF sección 6).
-  reservar(dto: CreateAppointmentDto, patientId: string): Promise<AppointmentView> {
+  reservar(dto: CreateAppointmentDto, user: CurrentUserData): Promise<AppointmentView> {
+    const patientId = user.patientId!;
     const horaInicio = new Date(dto.horaInicio);
     return this.appointments.withDentistLock(dto.dentistId, async (tx) => {
       const { duracionMin } = await this.availability.assertReservable(

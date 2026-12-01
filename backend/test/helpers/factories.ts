@@ -86,14 +86,16 @@ export async function crearCita(
     horaInicio: Date;
     horaFin: Date;
     estado?: AppointmentStatus;
+    // Sin patientId se crea un paciente nuevo para la cita.
+    patientId?: string;
   },
 ) {
-  const paciente = await crearPaciente(prisma);
+  const patientId = datos.patientId ?? (await crearPaciente(prisma)).patient!.id;
   const servicio = await crearServicio(prisma);
   return prisma.appointment.create({
     data: {
       ...datos,
-      patientId: paciente.patient!.id,
+      patientId,
       serviceId: servicio.id,
     },
   });
