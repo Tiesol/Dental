@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import { appointmentsApi } from '@/api/endpoints/appointments';
 import type { AppointmentResponse, EstadoCita } from '@/api/types';
 import { useAuth } from '@/features/auth';
+import { SeccionOdontograma } from '@/features/odontograma';
 import { useAvisosDeCitas } from '@/features/tiempo-real';
 import { Button } from '@/shared/components/Button';
 import { DatosCita } from '@/shared/components/DatosCita';
@@ -20,7 +21,8 @@ const VOLVER = { to: '/agenda', label: 'Volver a la agenda' };
 
 type Accion = 'iniciar' | 'observacion' | 'finalizar';
 
-// Flujo de atención del odontólogo: iniciar, registrar la observación y finalizar (PDF sección 7).
+// Flujo de atención del odontólogo: iniciar, registrar la observación y el odontograma, y
+// finalizar (PDF sección 7). El historial de odontogramas se ve en cualquier estado.
 export function DetalleAtencionPage() {
   const { id = '' } = useParams();
   const { user } = useAuth();
@@ -134,6 +136,8 @@ export function DetalleAtencionPage() {
           </div>
         </form>
       )}
+
+      {user && <SeccionOdontograma cita={cita} rol={user.role} />}
 
       {acciones.includes('finalizar') && (
         <section className="card" aria-labelledby="titulo-finalizar">

@@ -43,9 +43,16 @@ function renderPagina(cita: Partial<AppointmentResponse>, historialInicial = [AN
   return { guardados };
 }
 
+// La cita y el historial llegan en dos pedidos: se espera cada uno por separado.
+async function esperarOdontograma() {
+  await screen.findByTestId('estado-cita');
+  await screen.findByRole('heading', { name: /^Odontograma|^Historial|^Aún no hay/ });
+}
+
 describe('DetalleAtencionPage: odontograma', () => {
   it('durante la atención el editor parte del último odontograma del paciente', async () => {
     renderPagina({ estado: 'EN_ATENCION' });
+    await esperarOdontograma();
 
     expect(
       await screen.findByRole('button', { name: 'Pieza 26: Caries mesial' }),
@@ -56,6 +63,7 @@ describe('DetalleAtencionPage: odontograma', () => {
   it('al guardar, el odontograma de la cita pasa al historial', async () => {
     const { guardados } = renderPagina({ estado: 'EN_ATENCION' });
     const user = userEvent.setup();
+    await esperarOdontograma();
     await screen.findByRole('button', { name: 'Pieza 26: Caries mesial' });
 
     await user.click(screen.getByRole('button', { name: 'Guardar odontograma' }));
@@ -71,12 +79,14 @@ describe('DetalleAtencionPage: odontograma', () => {
 
   it('sin odontogramas previos el editor parte de una boca sana', async () => {
     renderPagina({ estado: 'EN_ATENCION' }, []);
+    await esperarOdontograma();
 
     expect(await screen.findByRole('button', { name: 'Pieza 11: sana' })).toBeInTheDocument();
   });
 
   it('fuera de la atención solo muestra el historial, sin editar', async () => {
     renderPagina({ estado: 'CONFIRMADA' });
+    await esperarOdontograma();
 
     expect(await screen.findByRole('img', { name: 'Pieza 26: Caries mesial' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Guardar odontograma' })).not.toBeInTheDocument();

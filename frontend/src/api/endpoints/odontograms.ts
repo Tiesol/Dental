@@ -1,10 +1,11 @@
+import { http } from '../http';
 import type { Hallazgo, OdontogramaResponse } from '../types';
 
 export const odontogramasApi = {
-  historial: (_citaId: string, _signal?: AbortSignal): Promise<OdontogramaResponse[]> => {
-    throw new Error('sin implementar');
-  },
-  guardar: (_citaId: string, _hallazgos: Hallazgo[]): Promise<OdontogramaResponse> => {
-    throw new Error('sin implementar');
-  },
+  // Historial del paciente hasta esa cita, del más reciente al más antiguo.
+  historial: (citaId: string, signal?: AbortSignal) =>
+    http.get<OdontogramaResponse[]>(`/appointments/${citaId}/odontograms`, signal),
+  // Solo el odontólogo asignado, con la cita EN_ATENCION. Reemplaza todos los hallazgos.
+  guardar: (citaId: string, hallazgos: Hallazgo[]) =>
+    http.put<OdontogramaResponse>(`/appointments/${citaId}/odontogram`, { hallazgos }),
 };

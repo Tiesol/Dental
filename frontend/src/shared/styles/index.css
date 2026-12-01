@@ -1667,3 +1667,185 @@ tbody tr:last-child td {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
+
+/* ---- Odontograma ---- */
+
+.odontograma {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-block: var(--space-4);
+}
+
+/* Las 32 piezas no caben en un teléfono: el gráfico se desplaza dentro de su caja, no la página. */
+.odontograma-boca {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  overflow-x: auto;
+  padding-bottom: var(--space-2);
+}
+
+.odontograma-arcada {
+  display: grid;
+  grid-template-columns: repeat(16, minmax(2.5rem, 1fr));
+  gap: var(--space-1);
+  min-width: 43rem;
+}
+
+/* Línea media entre los cuadrantes. */
+.odontograma-arcada > .pieza:nth-child(8) {
+  margin-right: var(--space-2);
+  border-right: 1px dashed var(--border-strong);
+  padding-right: var(--space-2);
+}
+
+.pieza {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  font: inherit;
+}
+
+button.pieza {
+  cursor: pointer;
+  border-color: var(--border);
+  background: var(--surface);
+  transition:
+    border-color var(--duration-fast),
+    background-color var(--duration-fast);
+}
+
+button.pieza:hover {
+  border-color: var(--primary);
+}
+
+button.pieza[aria-pressed='true'] {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.pieza svg {
+  width: 100%;
+  max-width: 2.25rem;
+  height: auto;
+}
+
+.pieza-numero {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.pieza-marcas {
+  min-height: 1.2em;
+  color: var(--muted);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.superficie {
+  fill: var(--surface);
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+
+.superficie-caries {
+  fill: var(--error);
+}
+
+.superficie-obturacion {
+  fill: var(--primary);
+}
+
+.superficie-sellante {
+  fill: var(--success);
+}
+
+.marca {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2.5;
+}
+
+.marca-corona {
+  stroke: var(--primary);
+  stroke-width: 2;
+}
+
+.marca-extraccion {
+  stroke: var(--error);
+}
+
+.pieza-ausente svg {
+  opacity: 0.5;
+}
+
+.odontograma-leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  list-style: none;
+}
+
+.odontograma-leyenda li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.odontograma-leyenda .muestra {
+  display: inline-block;
+  width: 0.875rem;
+  height: 0.875rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 2px;
+}
+
+.odontograma-leyenda .superficie-caries {
+  background: var(--error);
+}
+
+.odontograma-leyenda .superficie-obturacion {
+  background: var(--primary);
+}
+
+.odontograma-leyenda .superficie-sellante {
+  background: var(--success);
+}
+
+.odontograma-agregar {
+  display: grid;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+}
+
+.odontograma-pieza-elegida {
+  margin: 0;
+  font-weight: 600;
+}
+
+.odontograma-historial {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.odontograma-historial h2 {
+  margin: 0;
+}

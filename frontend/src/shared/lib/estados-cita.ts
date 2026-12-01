@@ -38,7 +38,7 @@ const ESTADOS: Record<
     clase: 'badge-en-atencion',
     acciones: {
       PACIENTE: [],
-      ODONTOLOGO: ['registrar-observacion', 'finalizar'],
+      ODONTOLOGO: ['registrar-observacion', 'registrar-odontograma', 'finalizar'],
       ADMIN: [],
     },
   },

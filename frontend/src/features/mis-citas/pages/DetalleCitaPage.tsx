@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import { appointmentsApi } from '@/api/endpoints/appointments';
 import { ApiError } from '@/api/errors';
 import { useAuth } from '@/features/auth';
+import { SeccionOdontograma } from '@/features/odontograma';
 import { useAvisosDeCitas } from '@/features/tiempo-real';
 import { Button } from '@/shared/components/Button';
 import { DatosCita } from '@/shared/components/DatosCita';
@@ -129,6 +130,7 @@ export function DetalleCitaPage() {
           alDesistir={() => setReprogramando(false)}
         />
       )}
+      {user && <SeccionOdontograma cita={cita} rol={user.role} />}
       {dialog}
     </div>
   );
