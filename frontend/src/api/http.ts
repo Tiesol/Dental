@@ -1,7 +1,7 @@
 import { ApiError, MENSAJE_SIN_CONEXION } from './errors';
 import { tokenStore } from './token';
 
-const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api/v1';
+export const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api/v1';
 
 // `signal` cancela la petición (filtro nuevo, pantalla que se desmonta). Una cancelación se propaga
 // como AbortError, no como ApiError: no es un fallo y nadie la muestra.

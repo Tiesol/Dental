@@ -4,9 +4,11 @@ import { HttpResponse, http, type RequestHandler } from 'msw';
 import { Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { AppointmentResponse, EstadoCita } from '@/api/types';
+import { TiempoRealProvider } from '@/features/tiempo-real';
 import { citaDePrueba, usuarioDePrueba } from '@/test/factories';
 import { API } from '@/test/msw/handlers';
 import { server } from '@/test/msw/server';
+import { simularTiempoReal } from '@/test/tiempo-real';
 import { renderWithProviders } from '@/test/utils';
 import { DetalleAtencionPage } from './DetalleAtencionPage';
 
@@ -39,6 +41,39 @@ function renderPagina(inicial: Partial<AppointmentResponse>, extras: RequestHand
   );
   return { cambios, observaciones };
 }
+
+describe('DetalleAtencionPage: tiempo real', () => {
+  it('si el ADMIN cancela la cita abierta, se ve CANCELADA sin recargar', async () => {
+    const sim = simularTiempoReal();
+    server.use(
+      sim.handler,
+      http.get(`${API}/auth/me`, () =>
+        HttpResponse.json(usuarioDePrueba({ role: 'ODONTOLOGO', dentistId: 'd1' })),
+      ),
+      http.get(`${API}/appointments/c1`, () =>
+        HttpResponse.json(citaDePrueba({ estado: 'CONFIRMADA' })),
+      ),
+    );
+    renderWithProviders(
+      <TiempoRealProvider>
+        <Routes>
+          <Route path="/agenda/:id" element={<DetalleAtencionPage />} />
+        </Routes>
+      </TiempoRealProvider>,
+      { route: '/agenda/c1', conSesion: true },
+    );
+    expect(await screen.findByTestId('estado-cita')).toHaveTextContent('CONFIRMADA');
+    await waitFor(() => expect(sim.conectados()).toBe(1));
+
+    sim.enviarCita({
+      cambio: 'ESTADO',
+      propia: false,
+      cita: citaDePrueba({ estado: 'CANCELADA' }),
+    });
+
+    await waitFor(() => expect(screen.getByTestId('estado-cita')).toHaveTextContent('CANCELADA'));
+  });
+});
 
 describe('DetalleAtencionPage', () => {
   beforeEach(() => {
