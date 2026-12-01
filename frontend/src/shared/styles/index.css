@@ -1689,24 +1689,26 @@ tbody tr:last-child td {
 
 .odontograma-arcada {
   display: grid;
-  grid-template-columns: repeat(16, minmax(2.5rem, 1fr));
-  gap: var(--space-1);
-  min-width: 43rem;
+  grid-template-columns: repeat(8, minmax(0, 1fr)) 1px repeat(8, minmax(0, 1fr));
+  gap: 2px;
+  min-width: 32rem;
 }
 
-/* Línea media entre los cuadrantes. */
-.odontograma-arcada > .pieza:nth-child(8) {
-  margin-right: var(--space-2);
-  border-right: 1px dashed var(--border-strong);
-  padding-right: var(--space-2);
+/* Línea media entre los cuadrantes: una columna propia, para que todas las piezas midan igual. */
+.odontograma-arcada::before {
+  content: '';
+  grid-row: 1;
+  grid-column: 9;
+  border-left: 1px dashed var(--border-strong);
 }
 
 .pieza {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-1);
-  padding: var(--space-1);
+  gap: 2px;
+  min-width: 0;
+  padding: 2px;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   background: none;
