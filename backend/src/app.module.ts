@@ -13,6 +13,7 @@ import { ServicesModule } from './modules/services/services.module';
 import { UsersModule } from './modules/users/users.module';
 import { E2eModule } from './modules/e2e/e2e.module';
 import { ObservationsModule } from './modules/observations/observations.module';
+import { OdontogramsModule } from './modules/odontograms/odontograms.module';
 import { PrismaModule } from './prisma/prisma.module';
 
 @Module({
@@ -37,6 +38,7 @@ import { PrismaModule } from './prisma/prisma.module';
     AvailabilityModule,
     AppointmentsModule,
     ObservationsModule,
+    OdontogramsModule,
     E2eModule,
   ],
   providers: [

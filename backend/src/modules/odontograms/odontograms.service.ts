@@ -2,8 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { CurrentUserData } from '../../common/types/current-user';
 import { AppointmentsService } from '../appointments/appointments.service';
 import { HallazgoPedido, OdontogramView } from './domain/odontogram';
+import { assertOdontogramaEditable, validarHallazgos } from './domain/odontogram-rules';
 import { OdontogramsRepository } from './odontograms.repository';
 
+// Odontograma de cada cita e historial del paciente. El acceso es el de la cita
+// (AppointmentsService.findOne): paciente dueño, odontólogo asignado y ADMIN.
 @Injectable()
 export class OdontogramsService {
   constructor(
@@ -11,15 +14,20 @@ export class OdontogramsService {
     private readonly appointments: AppointmentsService,
   ) {}
 
-  historial(_appointmentId: string, _user: CurrentUserData): Promise<OdontogramView[]> {
-    throw new Error('sin implementar');
+  // Del más reciente al más antiguo, hasta la cita consultada: muestra cómo estaba la boca en
+  // esa atención y antes.
+  async historial(appointmentId: string, user: CurrentUserData): Promise<OdontogramView[]> {
+    const cita = await this.appointments.findOne(appointmentId, user);
+    return this.odontograms.findByPatientUntil(cita.paciente.id, cita.horaInicio);
   }
 
-  guardar(
-    _appointmentId: string,
-    _hallazgos: HallazgoPedido[],
-    _user: CurrentUserData,
+  async guardar(
+    appointmentId: string,
+    hallazgos: HallazgoPedido[],
+    user: CurrentUserData,
   ): Promise<OdontogramView> {
-    throw new Error('sin implementar');
+    const cita = await this.appointments.findOne(appointmentId, user);
+    assertOdontogramaEditable(cita);
+    return this.odontograms.save(appointmentId, validarHallazgos(hallazgos));
   }
 }
